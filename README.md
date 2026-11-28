@@ -28,15 +28,15 @@ pip install laterite-outcrop
 
 ## Try it with uv
 
-Draw all three plots from a public dataset, with nothing installed first:
+Draw every plot in the gallery from a public dataset, with nothing installed first:
 
 ```bash
 uv run https://raw.githubusercontent.com/niko86/laterite-outcrop/main/examples/hkz3.py
 ```
 
 The script declares its own dependencies, so uv builds a throwaway
-environment for it. It writes `borehole_log.png`, `striplog.png` and
-`plasticity.png` to the current directory.
+environment for it. It writes the gallery's four images, and the one-page log
+as a PDF, to the current directory.
 
 Add it to a uv project:
 
@@ -83,13 +83,14 @@ uv add "laterite-outcrop[laterite]"     # or: pip install "laterite-outcrop[late
 ```
 
 ```python
-from outcrop import Track, ags
+from outcrop import Track
+from outcrop import ags as plots
 
-ags.borehole_log(
+plots.borehole_log(
     "site.ags", "BH01", tracks=[Track("ISPT", "ISPT_TOP", "ISPT_NVAL", "SPT N")]
 ).savefig("BH01.pdf")
-ags.strip_log("site.ags", "BH01")
-ags.plasticity_chart("site.ags", by="LOCA_ID")
+plots.strip_log("site.ags", "BH01")
+plots.plasticity_chart("site.ags", by="LOCA_ID")
 ```
 
 A `Track` can name its group by code, as above, whenever the log is drawn from
@@ -104,7 +105,10 @@ tables from `laterite.compat`, and a plain dict of lists.
 `borehole_log` draws a log sheet: a ruled header of project and hole details
 from `PROJ` and `LOCA`, then depth, a hatched legend, the descriptions, levels,
 samples, groundwater strikes from `WSTG`, and any test results you add as
-columns. The legend is hatched by each stratum's principal soil or rock;
+columns. Where the data gives each stratum a geological unit (`GEOL_GEOL`), a
+Geology column brackets the strata that share one and names it once. A file
+that gives its units as codes can have them spelt out:
+`unit_names={"LC": "London Clay"}`. The legend is hatched by each stratum's principal soil or rock;
 `colour=True` also tints it by legend code.
 
 | The whole hole on one sheet | Sheet 2 of 4 at 1:100 |

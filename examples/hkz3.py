@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = [
 #     "laterite>=0.17.1",
-#     "laterite-outcrop>=0.1.0",
+#     "laterite-outcrop>=0.1.1",
 #     "laterite-quarry[rvo]>=0.1.0",
 # ]
 # ///
