@@ -5,6 +5,7 @@ matplotlib.use("Agg")
 import pytest
 
 from outcrop import a_line, plasticity_chart, strip_log, u_line
+from outcrop.patterns import marks, primary_soil
 from outcrop.plasticity import classify
 
 
@@ -38,9 +39,23 @@ def test_strip_log_runs_depth_downwards_and_skips_bad_strata():
     top, bottom = ax.get_ylim()
     assert top == 11.25 and bottom == 0
     assert len(ax.patches) == 2
+    assert len(ax.collections) >= 2  # both strata are hatched
     assert any("1 stratum row(s)" in t.get_text() for t in ax.texts)
 
 
 def test_strip_log_refuses_an_empty_log():
     with pytest.raises(ValueError):
         strip_log({"GEOL_TOP": [], "GEOL_BASE": [], "GEOL_LEG": [], "GEOL_DESC": []})
+
+
+def test_primary_soil_is_the_capitalised_one():
+    assert primary_soil("Firm brown sandy CLAY with gravel") == "CLAY"
+    assert primary_soil("Very dense silica medium SAND, with shells") == "SAND"
+    assert primary_soil("MADE GROUND: brick fill") is None
+    assert primary_soil(None) is None
+
+
+def test_pattern_marks_repeat_for_the_same_tile():
+    assert marks("SAND", 3, 7) == marks("SAND", 3, 7)
+    assert marks("SAND", 3, 7) != marks("SAND", 4, 7)
+    assert marks("PEAT", 0, 0) == ([], [])

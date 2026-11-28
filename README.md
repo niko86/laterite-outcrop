@@ -7,7 +7,8 @@ Two small matplotlib plots for AGS4 geotechnical data.
 - `plasticity_chart(llpl)`: plasticity index against liquid limit, with the
   A-line, the U-line and the BS 5930 plasticity zones.
 - `strip_log(geol, samples=...)`: one borehole's strata as a column against
-  depth, with sample depths marked.
+  depth, with sample depths marked. Strata described as CLAY, SILT, SAND or
+  GRAVEL are hatched with that soil's pattern.
 
 Both take any frame with named columns (polars, pandas, or a dict of lists),
 default to the AGS4 heading names, and return the matplotlib axes so you can
@@ -41,7 +42,7 @@ Wind Farm Site III.
 ## What this is not
 
 `strip_log` is a figure for a notebook, a draft or a post. It is not a paged,
-drawing-standard borehole log with hatching, in-situ test columns and
+drawing-standard borehole log with a full symbol set, in-situ test columns and
 continuation sheets.
 
 ## Related

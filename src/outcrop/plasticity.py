@@ -12,7 +12,13 @@ from typing import Any
 from ._frames import GRID, INK, MUTED, column, numbers, slots
 
 #: Upper liquid-limit bound of each plasticity zone, and its letter.
-ZONES = ((35.0, "L"), (50.0, "I"), (70.0, "H"), (90.0, "V"), (120.0, "E"))
+ZONES = (
+    (35.0, "L", "Low"),
+    (50.0, "I", "Intermediate"),
+    (70.0, "H", "High"),
+    (90.0, "V", "Very high"),
+    (120.0, "E", "Extremely high"),
+)
 #: Where each zone's clay and silt labels sit: clear of both lines.
 _LABELS = {
     "CL": (27, 12), "ML": (29, 2.5), "CI": (42, 25), "MI": (44, 6),
@@ -35,7 +41,7 @@ def u_line(liquid_limit: float) -> float:
 def classify(liquid_limit: float, plasticity_index: float) -> str:
     """The two-letter class, e.g. ``"CH"``: clay or silt, then the plasticity zone."""
     kind = "C" if plasticity_index >= a_line(liquid_limit) else "M"
-    zone = next((z for bound, z in ZONES if liquid_limit < bound), "E")
+    zone = next((z for bound, z, _name in ZONES if liquid_limit < bound), "E")
     return kind + zone
 
 
@@ -69,9 +75,19 @@ def plasticity_chart(
     dropped = len(xs) - len(rows)
 
     lower = 0.0
-    for i, (bound, _zone) in enumerate(ZONES):
+    for i, (bound, _zone, name) in enumerate(ZONES):
         if i % 2:
             ax.axvspan(lower, bound, color="#000000", alpha=0.045, lw=0)
+        ax.text(
+            (lower + bound) / 2,
+            1.012,
+            name,
+            transform=ax.get_xaxis_transform(),
+            ha="center",
+            va="bottom",
+            fontsize=8,
+            color=MUTED,
+        )
         lower = bound
     for name, (x, y) in _LABELS.items():
         ax.text(x, y, name, ha="center", va="center", color=MUTED, fontsize=9)
@@ -81,18 +97,18 @@ def plasticity_chart(
     ax.text(
         100,
         a_line(100) - 2.5,
-        "A-line",
-        rotation=30,
+        "A-line  $I_P = 0.73\\,(w_L - 20)$",
+        rotation=35,
         color=INK,
         fontsize=9,
         ha="center",
         va="top",
     )
     ax.text(
-        70,
-        u_line(70) + 2.5,
-        "U-line",
-        rotation=36,
+        46,
+        u_line(46) + 2.5,
+        "U-line  $I_P = 0.9\\,(w_L - 8)$",
+        rotation=41,
         color=INK,
         fontsize=9,
         ha="center",
@@ -119,15 +135,15 @@ def plasticity_chart(
     ax.set(
         xlim=(0, X_MAX),
         ylim=(0, Y_MAX),
-        xlabel="Liquid limit (%)",
-        ylabel="Plasticity index (%)",
+        xlabel="Liquid limit  $w_L$  (%)",
+        ylabel="Plasticity index  $I_P$  (%)",
     )
     ax.grid(color=GRID, lw=0.6)
     ax.set_axisbelow(True)
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
     if title:
-        ax.set_title(title, loc="left", fontsize=11, color=INK)
+        ax.set_title(title, loc="left", fontsize=11, color=INK, pad=20)
     note = f"{len(rows)} result(s) plotted"
     if dropped:
         note += f"; {dropped} row(s) without both values left out"

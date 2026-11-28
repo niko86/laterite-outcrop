@@ -9,6 +9,7 @@ from __future__ import annotations
 import textwrap
 from typing import Any
 
+from . import patterns as _patterns
 from ._frames import INK, MUTED, column, numbers, slots
 
 
@@ -24,11 +25,19 @@ def strip_log(
     ax=None,
     title: str | None = None,
     wrap: int = 58,
+    patterns: bool = True,
+    tile_mm: float = 3.0,
 ):
     """Draw one borehole's strata, coloured by ``code``, with depth increasing down.
 
     ``geol`` holds one borehole's strata; ``samples``, if given, its samples.
     Strata missing a top or base depth are left out and counted under the plot.
+
+    With ``patterns``, a stratum whose description names CLAY, SILT, SAND or
+    GRAVEL in capitals is hatched with that soil's pattern over a tint of its
+    colour; any other stratum keeps the plain tint. Tiles are ``tile_mm`` wide
+    at the size the figure has when this is called, so set the figure size
+    first.
     """
     import matplotlib.pyplot as plt
     from matplotlib.patches import Patch
@@ -52,16 +61,22 @@ def strip_log(
         )
 
     colours = slots([c for _t, _b, c, _d in strata])
+    alpha = 0.45 if patterns else 1.0
+    hatched = []
     for t, b, c, d in strata:
-        ax.bar(
+        (bar,) = ax.bar(
             0.5,
             b - t,
             bottom=t,
             width=1.0,
             color=colours[c],
+            alpha=alpha,
             edgecolor="white",
             linewidth=1.5,
         )
+        soil = _patterns.primary_soil(d) if patterns else None
+        if soil:
+            hatched.append((soil, t, b, bar))
         if d:
             room = max(1, min(3, int((b - t) / (depth * 0.03))))
             text = textwrap.shorten(str(d), width=wrap * room, placeholder="…")
@@ -95,7 +110,10 @@ def strip_log(
     ax.set_xticks([])
     for side in ("top", "right", "bottom"):
         ax.spines[side].set_visible(False)
-    handles = [Patch(facecolor=col, label=str(key)) for key, col in colours.items()]
+    handles = [
+        Patch(facecolor=col, alpha=alpha, label=str(key))
+        for key, col in colours.items()
+    ]
     ax.legend(
         handles=handles,
         title=code,
@@ -120,4 +138,11 @@ def strip_log(
         fontsize=8,
         color=MUTED,
     )
+    if hatched:
+        ax.figure.canvas.draw()  # settle the layout, so a tile can be made square
+        box = ax.get_window_extent()
+        tile_px = tile_mm / 25.4 * ax.figure.dpi
+        tile_x, tile_y = tile_px / (box.width / 9), tile_px / (box.height / depth)
+        for soil, t, b, bar in hatched:
+            _patterns.draw(ax, soil, 0.0, 1.0, t, b, tile_x, tile_y, bar)
     return ax
