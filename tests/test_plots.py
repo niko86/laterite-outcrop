@@ -246,7 +246,7 @@ def test_a_stratum_too_thin_for_a_line_is_counted_not_overprinted():
         "GEOL_LEG": ["A"] * n,
         "GEOL_DESC": ["CLAY"] * n,
     }
-    assert "150 description(s) not printed" in all_text(borehole_log(geol))
+    assert "for want of room: 150 description(s)" in all_text(borehole_log(geol))
 
 
 def test_readings_outside_the_hole_are_counted():
@@ -438,6 +438,68 @@ def test_water_strikes_get_a_column_and_a_remark():
     assert len(marks_drawn) == 3  # two strikes and one rise
     assert "Groundwater first struck at 3.50 m." in all_text(fig)
     assert not [ax for ax in borehole_log(GEOL).axes if ax.get_label() == "water"]
+
+
+def test_a_water_group_with_no_strikes_gets_no_column():
+    fig = borehole_log(GEOL, water={"WSTG_DPTH": []})
+    assert not [ax for ax in fig.axes if ax.get_label() == "water"]
+
+
+UNITS = {
+    "GEOL_TOP": [0, 2, 5, 9],
+    "GEOL_BASE": [2, 5, 9, 20],
+    "GEOL_LEG": ["A", "B", "B", "C"],
+    "GEOL_DESC": ["Fill", "Stiff CLAY", "Very stiff CLAY", "SAND"],
+    "GEOL_GEOL": ["MG", "LC", "LC", "TS"],
+}
+
+
+def test_consecutive_strata_sharing_a_unit_are_named_once():
+    names = [t.get_text() for t in col(borehole_log(UNITS), "unit").texts]
+    assert names == ["MG", "LC", "TS"]
+
+
+def test_a_unit_is_spelt_out_from_the_names_given():
+    fig = borehole_log(UNITS, unit_names={"LC": "London Clay"})
+    assert "London Clay" in [t.get_text() for t in col(fig, "unit").texts]
+
+
+def test_a_name_too_long_for_its_span_gives_way_to_the_code():
+    fig = borehole_log(UNITS, unit_names={"MG": "Made Ground of great length"})
+    assert "MG" in [t.get_text() for t in col(fig, "unit").texts]
+
+
+def test_a_unit_is_spelt_out_from_the_datas_own_abbreviations():
+    abbr = {
+        "ABBR_HDNG": ["GEOL_GEOL", "GEOL_LEG"],
+        "ABBR_CODE": ["TS", "TS"],
+        "ABBR_DESC": ["Thanet Sand", "not this one"],
+    }
+    fig = borehole_log({"GEOL": UNITS, "ABBR": abbr})
+    assert "Thanet Sand" in [t.get_text() for t in col(fig, "unit").texts]
+
+
+def test_data_without_units_gets_no_geology_column():
+    assert not [ax for ax in borehole_log(GEOL).axes if ax.get_label() == "unit"]
+    assert not [
+        ax for ax in borehole_log(UNITS, unit=None).axes if ax.get_label() == "unit"
+    ]
+
+
+def test_a_boundary_between_two_slivers_is_ruled_faintly():
+    geol = {
+        "GEOL_TOP": [0, 0.1, 0.2],
+        "GEOL_BASE": [0.1, 0.2, 40],
+        "GEOL_LEG": ["A", "B", "C"],
+        "GEOL_DESC": ["Tarmac", "Concrete", "CLAY"],
+    }
+    rules = {
+        line.get_ydata()[0]: line.get_linewidth()
+        for line in col(borehole_log(geol), "desc").lines
+    }
+    assert (
+        rules[0.1] < rules[0.2]
+    )  # sliver over sliver, then sliver over a described one
 
 
 def test_the_legend_is_plain_unless_colour_is_asked_for():

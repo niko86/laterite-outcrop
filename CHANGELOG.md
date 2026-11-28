@@ -2,6 +2,23 @@
 
 Notable changes to laterite-outcrop.
 
+## 0.1.1 - 2026-11-28
+
+A log of a hole with many strata in few units read as the same thing said
+again and again. These changes are all to `borehole_log` and
+`borehole_log_pages`.
+
+- A Geology column brackets consecutive strata that share a geological unit
+  and names the unit once. It reads `GEOL_GEOL` (`unit=` picks another
+  heading, `unit=None` leaves the column out) and appears only when the data
+  has the heading. A unit is named from `unit_names=`, else from the data's
+  own `ABBR`, else by its code.
+- The boundary between two strata both too thin to describe is ruled faintly,
+  so a run of thin strata no longer stacks hairlines across the sheet. The
+  legend column still shows every boundary.
+- A water group with no strikes in it no longer gets an empty Water column.
+- The footer says what was left off for want of room in one line, not four.
+
 ## 0.1.0 - 2026-11-28
 
 First release.

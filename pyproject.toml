@@ -1,6 +1,6 @@
 [project]
 name = "laterite-outcrop"
-version = "0.1.0"
+version = "0.1.1"
 description = "Matplotlib plots for AGS4 geotechnical data: a borehole log, a strip log and a plasticity chart."
 readme = "README.md"
 requires-python = ">=3.12"

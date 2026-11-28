@@ -10,6 +10,7 @@ hole across continuation sheets.
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 from os import PathLike
@@ -171,6 +172,7 @@ class _Hole:
         list[tuple[float, float | None]] | None
     )  # (struck, rose to), or None for no column
     tracks: list[tuple[str, list[tuple[float, float]], tuple[float, float] | None]]
+    units: list[tuple[float, float, str, str]]  # (top, base, name, code) per unit
     colours: dict[str, str]
     depth: float
     level0: float | None
@@ -178,6 +180,56 @@ class _Hole:
     loca: Any
     proj: Any
     notes: list[str]  # what could not be drawn at all, said on every sheet
+
+
+def _units(
+    geol: Any,
+    abbr: Any,
+    top: str,
+    base: str,
+    unit: str | None,
+    given: Mapping[str, str] | None,
+) -> list[tuple[float, float, str, str]]:
+    """Each run of consecutive strata sharing a geological unit, as one span.
+
+    A log that names the unit beside every stratum says "London Clay" six
+    times; a span says it once. A unit's code is spelt out from ``given``,
+    or else from ``ABBR`` where the data defines it there.
+    """
+    if unit is None:
+        return []
+    try:
+        codes = [text(c) for c in column(geol, unit)]
+    except Exception:  # no such heading: the log just has no geology column
+        return []
+    names: dict[str, str] = {}
+    if abbr is not None:
+        try:
+            rows = zip(
+                column(abbr, "ABBR_HDNG"),
+                column(abbr, "ABBR_CODE"),
+                column(abbr, "ABBR_DESC"),
+                strict=True,
+            )
+            names = {
+                text(c): text(d) for h, c, d in rows if text(h) == unit and text(d)
+            }
+        except Exception:
+            names = {}
+    tops, bases = numbers(column(geol, top)), numbers(column(geol, base))
+    rows = sorted(
+        (t, b, c)
+        for t, b, c in zip(tops, bases, codes, strict=True)
+        if t is not None and b is not None and b > t
+    )
+    runs: list[tuple[float, float, str]] = []
+    for t, b, c in rows:
+        if runs and runs[-1][2] == c and abs(runs[-1][1] - t) < 1e-9:
+            runs[-1] = (runs[-1][0], b, c)
+        else:
+            runs.append((t, b, c))
+    names |= given or {}
+    return [(t, b, names.get(c, c), c) for t, b, c in runs if c]
 
 
 def _read(
@@ -192,6 +244,8 @@ def _read(
     top: str,
     base: str,
     desc: str,
+    unit: str | None,
+    unit_names: Mapping[str, str] | None,
 ) -> _Hole:
     groups = geol
     loca = for_hole(other(geol, "LOCA") if loca is None else loca, hole)
@@ -200,6 +254,7 @@ def _read(
     water = for_hole(other(geol, "WSTG") if water is None else water, hole)
     geol = for_hole(group(geol, "GEOL", top), hole)
     strata, dropped = _strata(geol, top, base, code, desc)
+    units = _units(geol, other(groups, "ABBR"), top, base, unit, unit_names)
     if not strata:
         raise ValueError("no strata with both a top and a base depth")
     final = numbers([_first(loca, "LOCA_FDEP")])[0]
@@ -286,6 +341,7 @@ def _read(
         samples=per_stratum,
         water=strikes,
         tracks=read_tracks,
+        units=units,
         colours=slots([c or "Unspecified" for _t, _b, c, _d in strata]),
         depth=depth,
         level0=numbers([_first(loca, "LOCA_GL")])[0],
@@ -394,9 +450,12 @@ def _sheet(
     sheet_text = f"{sheet[0]} of {sheet[1]}" + (f" at 1:{scale}" if paged else "")
     _header(fig, fit, (left, 0.845, right - left, 0.115), h, sheet_text)
 
-    has_samples, has_water = h.samples is not None, h.water is not None
+    # A water column with no strike in it is an empty box the full height of the page.
+    has_samples, has_water = h.samples is not None, bool(h.water)
     datum = _first(h.loca, "LOCA_DATM") or _first(h.loca, "LOCA_ZDTM")
     columns = [("depth", "Depth\n[m]", 0.07), ("legend", "Legend", 0.08)]
+    if h.units:
+        columns.append(("unit", "Geology", 0.058))
     columns.append(("desc", "Description of strata", 0.40))
     columns.append(("level", f"Level\n[m{f' {datum}' if datum else ''}]", 0.085))
     if has_samples:
@@ -463,6 +522,11 @@ def _sheet(
     samp_pt = widths.get("samples", 0.0) - 2 * _PAD_PT
     hatched, shortened, unlabelled, undescribed, unlisted = [], 0, 0, 0, 0
     overleaf = False
+
+    def lines_in(t: float, b: float) -> int:
+        """How many lines of description fit in a stratum's part of this sheet."""
+        return int(((min(b, w1) - max(t, w0)) * per_m - 0.07) / _LINE_IN)
+
     for n, (t, b, c, d) in enumerate(h.strata):
         top, bottom = max(t, w0), min(b, w1)
         if bottom <= top:
@@ -471,8 +535,19 @@ def _sheet(
         overleaf = overleaf or not ends
         thick_in = (bottom - top) * per_m
         if ends:
+            # Between two strata too thin to describe, a full rule only stacks
+            # hairlines on each other; the legend column still shows the boundary.
+            below = h.strata[n + 1] if n + 1 < len(h.strata) else None
+            faint = (
+                lines_in(t, b) < 1 and below is not None and lines_in(*below[:2]) < 1
+            )
             for ax in ruled:
-                ax.plot([0, 1], [b, b], color=INK, lw=0.5)
+                ax.plot(
+                    [0, 1],
+                    [b, b],
+                    color=GRID if faint else INK,
+                    lw=0.4 if faint else 0.5,
+                )
             for ax in track_axes:
                 # axhline spans the column whatever value range the readings set.
                 ax.axhline(b, color=INK, lw=0.5, zorder=1)
@@ -515,7 +590,7 @@ def _sheet(
                 ha="center", va="top", fontsize=6.3, color=INK, linespacing=1.2,
             )  # fmt: skip
 
-        room = int((thick_in - 0.07) / _LINE_IN)
+        room = lines_in(t, b)
         label = (d or c) if not carried else f"(continued) {d or c}".strip()
         if colour and c and d:
             label = f"{c}: {label}"
@@ -540,6 +615,26 @@ def _sheet(
                 xycoords=("axes fraction", "data"), textcoords="offset points", ha="left",
                 va="top", fontsize=6.6, color=INK, weight="bold",
             )  # fmt: skip
+
+    if h.units:
+        ax_unit = axes["unit"]
+        for t, b, full, short in h.units:
+            top, bottom = max(t, w0), min(b, w1)
+            if bottom <= top:
+                continue
+            if b <= w1 + 1e-9:
+                ax_unit.plot([0, 1], [b, b], color=INK, lw=0.5)
+            # Read up the page, as on a drawing's margin. A name too long for its
+            # span gives way to the unit's code: "AL" says more than "Al…".
+            room = (bottom - top) * per_m * 72 - 2 * _PAD_PT
+            name = fit.trim(full, room, 6.6, "bold")
+            if name != full:
+                name = fit.trim(short, room, 6.6, "bold")
+            if name:
+                ax_unit.text(
+                    0.5, (top + bottom) / 2, plain(name), rotation=90, ha="center",
+                    va="center", fontsize=6.6, weight="bold", color=INK,
+                )  # fmt: skip
 
     if has_water and h.water is not None:
         ax_water = axes["water"]
@@ -585,14 +680,19 @@ def _sheet(
     if not paged:
         counts.append(f"1 cm : {span / (body_in * 2.54):.2g} m")
     notes.append(" · ".join(counts))
-    if unlisted:
-        notes.append(f"{unlisted} sample(s) not listed for want of room")
+    left_off = [
+        f"{count} {what}"
+        for count, what in (
+            (undescribed, "description(s)"),
+            (unlabelled, "base depth(s)"),
+            (unlisted, "sample(s)"),
+        )
+        if count
+    ]
+    if left_off:
+        notes.append("Not printed for want of room: " + ", ".join(left_off))
     if shortened:
         notes.append(f"{shortened} description(s) shortened to fit")
-    if undescribed:
-        notes.append(f"{undescribed} description(s) not printed: stratum too thin")
-    if unlabelled:
-        notes.append(f"{unlabelled} base depth(s) not printed")
     notes += h.notes
     if colour:
         notes.append("Legend colour: " + ", ".join(h.colours))
@@ -641,6 +741,10 @@ _DOC = """
     ``proj``, ``samples`` and ``water`` pass those groups directly; any left
     out simply stays blank or drops its column. Data holding several
     holes needs ``hole`` to say which one to draw.
+    ``unit`` names the heading holding each stratum's geological unit; consecutive
+    strata sharing one are bracketed in a Geology column, and ``None`` leaves it out.
+    A unit is named by ``unit_names`` (code to name), else by the data's own ``ABBR``,
+    else by its code.
     ``tracks`` adds a column per test result. The legend is hatched by each
     stratum's principal soil or rock; ``colour=True`` also tints it by ``code``. Text is fitted to its cell by its
     drawn width. Whatever does not fit or cannot be drawn is counted in the
@@ -663,6 +767,8 @@ def borehole_log(
     top: str = "GEOL_TOP",
     base: str = "GEOL_BASE",
     desc: str = "GEOL_DESC",
+    unit: str | None = "GEOL_GEOL",
+    unit_names: Mapping[str, str] | None = None,
     credit: str | None = None,
     tile_mm: float = 2.5,
     colour: bool = False,
@@ -671,7 +777,21 @@ def borehole_log(
 
     For a hole too deep to read on one sheet, use ``borehole_log_pages``.
     """
-    h = _read(geol, hole, loca, proj, samples, water, tracks, code, top, base, desc)
+    h = _read(
+        geol,
+        hole,
+        loca,
+        proj,
+        samples,
+        water,
+        tracks,
+        code,
+        top,
+        base,
+        desc,
+        unit,
+        unit_names,
+    )
     return _sheet(h, (0.0, h.depth), (1, 1), None, credit, tile_mm, colour)
 
 
@@ -689,6 +809,8 @@ def borehole_log_pages(
     top: str = "GEOL_TOP",
     base: str = "GEOL_BASE",
     desc: str = "GEOL_DESC",
+    unit: str | None = "GEOL_GEOL",
+    unit_names: Mapping[str, str] | None = None,
     credit: str | None = None,
     tile_mm: float = 2.5,
     colour: bool = False,
@@ -702,7 +824,21 @@ def borehole_log_pages(
     """
     if scale <= 0:
         raise ValueError("scale is the N of 1:N and must be positive")
-    h = _read(geol, hole, loca, proj, samples, water, tracks, code, top, base, desc)
+    h = _read(
+        geol,
+        hole,
+        loca,
+        proj,
+        samples,
+        water,
+        tracks,
+        code,
+        top,
+        base,
+        desc,
+        unit,
+        unit_names,
+    )
     per_sheet = BODY_CM * scale / 100  # metres of hole on one sheet
     count = max(1, math.ceil(h.depth / per_sheet - 1e-9))
     if count > MAX_SHEETS:
