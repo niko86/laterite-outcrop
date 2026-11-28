@@ -459,3 +459,17 @@ def test_header_text_never_runs_past_its_cell():
     edge = header.transData.transform((0.63, 0))[0]  # where the right-hand labels begin
     name = next(t for t in header.texts if t.get_text().startswith("A VERY LONG"))
     assert name.get_window_extent(renderer).x1 <= edge
+
+
+def test_strata_are_drawn_in_depth_order_whatever_order_the_file_has_them():
+    """Public data is not always in depth order: a BGS export had 52 of 53 holes shuffled."""
+    shuffled = {
+        "GEOL_TOP": [6.0, 0.0, 2.5],
+        "GEOL_BASE": [9.0, 2.5, 6.0],
+        "GEOL_LEG": ["C", "A", "B"],
+        "GEOL_DESC": ["Dense GRAVEL", "Soft CLAY", "Loose SAND"],
+    }
+    described = [t.get_text() for t in col(borehole_log(shuffled), "desc").texts]
+    assert described == ["Soft CLAY", "Loose SAND", "Dense GRAVEL"]
+    bars = [(bar.get_y(), bar.get_height()) for bar in strip_log(shuffled).patches]
+    assert bars == [(0.0, 2.5), (2.5, 3.5), (6.0, 3.0)]
