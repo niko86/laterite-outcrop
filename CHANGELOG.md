@@ -4,6 +4,8 @@ Notable changes to laterite-outcrop. Not yet released.
 
 ## Unreleased
 
+- `borehole_log` and `Track`: a one-page log with a header from `PROJ` and
+  `LOCA`, levels, a hatched legend, descriptions, samples and test columns.
 - `plasticity_chart`: BS 5930 plasticity chart with the A-line, U-line and
   named zones; `a_line`, `u_line` and `classify` for the arithmetic.
 - `strip_log`: one borehole's strata against depth with sample marks, and

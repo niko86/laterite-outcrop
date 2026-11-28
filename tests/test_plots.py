@@ -5,7 +5,7 @@ matplotlib.use("Agg")
 import numpy as np
 import pytest
 
-from outcrop import a_line, plasticity_chart, strip_log, u_line
+from outcrop import Track, a_line, borehole_log, plasticity_chart, strip_log, u_line
 from outcrop.patterns import marks, primary_soil
 from outcrop.plasticity import classify
 
@@ -60,3 +60,30 @@ def test_pattern_marks_repeat_for_the_same_tile():
     assert marks("SAND", 3, 7) == marks("SAND", 3, 7)
     assert marks("SAND", 3, 7) != marks("SAND", 4, 7)
     assert marks("PEAT", 0, 0) == ([], [])
+
+
+def test_borehole_log_fills_its_header_and_counts_what_it_drops():
+    geol = {
+        "LOCA_ID": ["BH1", "BH1", "BH1"],
+        "GEOL_TOP": [0.0, 2.0, None],
+        "GEOL_BASE": [2.0, 9.5, 12.0],
+        "GEOL_LEG": ["A", "B", "B"],
+        "GEOL_DESC": ["Loose brown SAND", "Stiff grey CLAY", "no top"],
+    }
+    loca = {"LOCA_ID": ["BH1"], "LOCA_GL": [12.5], "LOCA_FDEP": ["10.0"]}
+    proj = {"PROJ_NAME": ["Test Site"], "PROJ_ID": ["P1"]}
+    track = Track({"D": [1.0, 5.0], "V": [40.0, 90.0]}, "D", "V", "cu (kPa)")
+    fig = borehole_log(
+        geol, loca=loca, proj=proj, samples={"SAMP_TOP": [1.0, 3.0]}, tracks=[track]
+    )
+    assert len(fig.axes) == 7  # header, five fixed columns, one track
+    header = " ".join(t.get_text() for t in fig.axes[0].texts)
+    assert "Test Site" in header and "BH1" in header and "12.50 m" in header
+    assert fig.axes[1].get_ylim() == (10.0, 0.0)  # runs to the final depth
+    footer = " ".join(t.get_text() for t in fig.texts)
+    assert "1 stratum row(s)" in footer and "2 samples marked" in footer
+
+
+def test_borehole_log_needs_only_geol():
+    geol = {"GEOL_TOP": [0], "GEOL_BASE": [3], "GEOL_LEG": ["X"], "GEOL_DESC": [""]}
+    assert borehole_log(geol).axes

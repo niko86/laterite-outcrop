@@ -1,11 +1,23 @@
 [project]
 name = "laterite-outcrop"
 version = "0.0.1"
-description = "Small matplotlib plots for AGS4 geotechnical data: a plasticity chart and a borehole strip log."
+description = "Matplotlib plots for AGS4 geotechnical data: a borehole log, a strip log and a plasticity chart."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
 dependencies = ["matplotlib>=3.8"]
+keywords = ["AGS4", "geotechnical", "borehole", "matplotlib", "plasticity"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Visualization",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Repository = "https://github.com/niko86/laterite-outcrop"
+Changelog = "https://github.com/niko86/laterite-outcrop/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.6", "ty>=0.0.71", "laterite>=0.17.1"]

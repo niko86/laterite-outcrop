@@ -14,7 +14,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import polars as pl
 
-from outcrop import plasticity_chart, strip_log
+from outcrop import Track, borehole_log, plasticity_chart, strip_log
 
 data, out = Path(sys.argv[1]), Path(sys.argv[2])
 credit = (
@@ -44,3 +44,19 @@ ax = strip_log(
 )
 ax.figure.text(0.99, 0.01, credit, ha="right", fontsize=7, color="#6b6b6b")
 ax.figure.savefig(out / "striplog.png", dpi=200)
+plt.close(ax.figure)
+
+ags = laterite.read(next(f for f in files if "BH01-SA" in f.name))
+fig = borehole_log(
+    frames["GEOL"],
+    loca=frames["LOCA"],
+    proj=ags["PROJ"],
+    samples=frames["SAMP"],
+    code="GEOL_STAT",
+    tracks=[
+        Track(frames["LDEN"], "SPEC_DPTH", "LDEN_BDEN", "Unit weight\n(kN/m³)"),
+        Track(frames["TRIT"], "SPEC_DPTH", "TRIT_CU", "UU triaxial\n$c_u$ (kPa)"),
+    ],
+    credit=credit,
+)
+fig.savefig(out / "borehole_log.png", dpi=200)

@@ -2,7 +2,10 @@
 
 An outcrop is where the ground shows itself. This library is where AGS4 data does: `import outcrop`.
 
-Two small matplotlib plots for AGS4 geotechnical data.
+Matplotlib plots for AGS4 geotechnical data.
+
+- `borehole_log(geol, loca=..., proj=..., samples=..., tracks=[...])`: a
+  one-page borehole log with a project header and test results against depth.
 
 - `plasticity_chart(llpl)`: plasticity index against liquid limit, with the
   A-line, the U-line and the BS 5930 plasticity zones.
@@ -10,7 +13,7 @@ Two small matplotlib plots for AGS4 geotechnical data.
   depth, with sample depths marked. Strata described as CLAY, SILT, SAND or
   GRAVEL are hatched with that soil's pattern.
 
-Both take any frame with named columns (polars, pandas, or a dict of lists),
+All take any frame with named columns (polars, pandas, or a dict of lists),
 default to the AGS4 heading names, and return the matplotlib axes so you can
 keep styling. Numbers typed as text are read as numbers; rows that cannot be
 plotted are left out and counted under the plot.
@@ -23,31 +26,46 @@ pip install "laterite-outcrop @ git+https://github.com/niko86/laterite-outcrop"
 
 ```python
 import laterite
-from outcrop import plasticity_chart, strip_log
+from outcrop import Track, borehole_log, plasticity_chart, strip_log
 
-frames = laterite.read("site.ags").at("LOCA", ["BH01"]).frames()
+ags = laterite.read("site.ags")
+frames = ags.at("LOCA", ["BH01"]).frames()
+
+borehole_log(
+    frames["GEOL"],
+    loca=frames["LOCA"],
+    proj=ags["PROJ"],
+    samples=frames["SAMP"],
+    tracks=[Track(frames["ISPT"], "ISPT_TOP", "ISPT_NVAL", "SPT N")],
+).savefig("log.pdf")
 
 plasticity_chart(frames["LLPL"]).figure.savefig("plasticity.png", dpi=200)
-strip_log(frames["GEOL"], samples=frames["SAMP"]).figure.savefig("log.png", dpi=200)
+strip_log(frames["GEOL"], samples=frames["SAMP"]).figure.savefig("strip.png", dpi=200)
 ```
 
 ## Gallery
 
+`borehole_log` draws a one-page log: project and hole details from `PROJ` and
+`LOCA`, then depth, level, a hatched legend, the descriptions, samples and any
+test results you add as columns.
+
+![Borehole log](https://raw.githubusercontent.com/niko86/laterite-outcrop/main/docs/borehole_log.png)
+
 | `plasticity_chart` | `strip_log` |
 |---|---|
-| ![Plasticity chart](docs/plasticity.png) | ![Borehole strip log](docs/striplog.png) |
+| ![Plasticity chart](https://raw.githubusercontent.com/niko86/laterite-outcrop/main/docs/plasticity.png) | ![Borehole strip log](https://raw.githubusercontent.com/niko86/laterite-outcrop/main/docs/striplog.png) |
 
-Data in both: Netherlands Enterprise Agency (RVO) / Fugro, Hollandse Kust (zuid)
-Wind Farm Site III.
+Data in all three: Netherlands Enterprise Agency (RVO) / Fugro, Hollandse Kust
+(zuid) Wind Farm Site III.
 
-`examples/hkz3.py` renders both from a public Fugro dataset fetched with
+`examples/hkz3.py` renders all three from a public Fugro dataset fetched with
 [laterite-quarry](https://github.com/niko86/laterite-quarry).
 
 ## What this is not
 
-`strip_log` is a figure for a notebook, a draft or a post. It is not a paged,
-drawing-standard borehole log with a full symbol set, in-situ test columns and
-continuation sheets.
+`borehole_log` draws the whole hole on one page, so a deep hole gets a small
+scale. It does not page a hole across continuation sheets, and its patterns
+cover the four basic soils only.
 
 ## Related
 
