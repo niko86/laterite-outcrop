@@ -13,5 +13,5 @@ First release.
 - `strip_log`: one borehole's strata against depth with sample marks, and
   patterns for clay, silt, sand and gravel; `primary_soil` for the lookup.
 - Type hints throughout, shipped with a `py.typed` marker.
-- Missing values from pandas (NaN, NaT) are treated as missing throughout, and
+- Missing values (nulls, NaN, NaT) are treated as missing throughout, and
   text taken from data is never read as maths.

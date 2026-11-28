@@ -13,11 +13,12 @@ Matplotlib plots for AGS4 geotechnical data.
   depth, with sample depths marked. Strata described as CLAY, SILT, SAND or
   GRAVEL are hatched with that soil's pattern.
 
-All take any frame with named columns (polars, pandas, or a dict of lists),
+All take the polars frames laterite returns. They only read named columns,
+so a pandas frame or a dict of lists works too. They
 default to the AGS4 heading names, and return what they drew so you can keep
 styling: the axes from `plasticity_chart` and `strip_log`, the figure from
-`borehole_log`. A missing value (None, an empty string, or pandas' NaN) is
-never drawn as a value. Numbers typed as text are read as numbers; rows that cannot be
+`borehole_log`. A missing value (a null, an empty string or NaN) is never
+drawn as a value. Numbers typed as text are read as numbers; rows that cannot be
 plotted are left out and counted under the plot.
 
 **Status: early release.** The API may still change between 0.x versions.
