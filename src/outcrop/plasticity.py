@@ -7,9 +7,12 @@ plotting above the A-line are clays (C), below it silts (M).
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ._frames import GRID, INK, MUTED, column, numbers, slots
+
+if TYPE_CHECKING:
+    from matplotlib.axes import Axes
 
 #: Upper liquid-limit bound of each plasticity zone, and its letter.
 ZONES = (
@@ -51,9 +54,9 @@ def plasticity_chart(
     ll: str = "LLPL_LL",
     pi: str = "LLPL_PI",
     by: str | None = None,
-    ax=None,
+    ax: Axes | None = None,
     title: str | None = None,
-):
+) -> Axes:
     """Plot liquid limit against plasticity index on a BS 5930 plasticity chart.
 
     ``frame`` is anything with columns: a polars or pandas frame, or a dict of

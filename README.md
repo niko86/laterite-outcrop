@@ -15,7 +15,11 @@ default to the AGS4 heading names, and return the matplotlib axes so you can
 keep styling. Numbers typed as text are read as numbers; rows that cannot be
 plotted are left out and counted under the plot.
 
-**Status: early scaffold.** Not published to PyPI.
+**Status: early scaffold.** Not published to PyPI. Install from source:
+
+```bash
+pip install "laterite-outcrop @ git+https://github.com/niko86/laterite-outcrop"
+```
 
 ```python
 import laterite
@@ -50,5 +54,12 @@ continuation sheets.
 - [laterite](https://github.com/niko86/laterite): read, validate and query AGS4.
 - [laterite-quarry](https://github.com/niko86/laterite-quarry): fetch public AGS4 datasets.
 - [laterite-forge](https://github.com/niko86/laterite-forge): generate synthetic AGS4.
+
+## Developing
+
+```bash
+uv sync
+uv run ruff check . && uv run ruff format --check . && uv run ty check && uv run pytest -q
+```
 
 MIT licensed.

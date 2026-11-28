@@ -11,8 +11,13 @@ from __future__ import annotations
 
 import math
 import re
+from typing import TYPE_CHECKING
 
 from ._frames import INK
+
+if TYPE_CHECKING:
+    from matplotlib.axes import Axes
+    from matplotlib.patches import Patch
 
 SOILS = ("CLAY", "SILT", "SAND", "GRAVEL")
 _PRIMARY = re.compile(r"\b(" + "|".join(SOILS) + r")\b")
@@ -81,7 +86,7 @@ def marks(soil: str, i: int, j: int) -> tuple[list, list]:
 
 
 def draw(
-    ax,
+    ax: Axes,
     soil: str,
     x0: float,
     x1: float,
@@ -89,7 +94,7 @@ def draw(
     base: float,
     tile_x: float,
     tile_y: float,
-    clip,
+    clip: Patch,
 ) -> None:
     """Fill the box (x0..x1, top..base) with ``soil``'s pattern, clipped to ``clip``.
 

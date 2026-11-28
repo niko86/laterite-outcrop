@@ -8,7 +8,7 @@ license = "MIT"
 dependencies = ["matplotlib>=3.8"]
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.6", "laterite>=0.17.1"]
+dev = ["pytest>=8", "ruff>=0.6", "ty>=0.0.71", "laterite>=0.17.1"]
 
 [build-system]
 requires = ["hatchling"]
@@ -19,3 +19,29 @@ packages = ["src/outcrop"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.ruff.lint]
+select = [
+    "E", "F", "I", "B", "UP", "PIE", "SIM", "C4", "RET", "RSE", "PTH", "RUF",
+    "PT", "PERF", "ANN",
+]
+ignore = [
+    "E501",  # line length is the formatter's job
+    "PT018",  # splitting composite assertions is style churn
+    "ANN401",  # a frame is deliberately Any: polars, pandas or a dict of lists
+]
+
+[tool.ruff.lint.per-file-ignores]
+# A test's signature is not an API; an example is a script, not library code.
+"tests/*" = ["ANN"]
+"examples/*" = ["ANN", "E402"]
+
+[tool.ty.src]
+include = ["src", "tests"]
+
+[tool.ty.environment]
+python-version = "3.12"

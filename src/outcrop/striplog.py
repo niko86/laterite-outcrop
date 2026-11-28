@@ -7,10 +7,13 @@ drawing-standard borehole log.
 from __future__ import annotations
 
 import textwrap
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from . import patterns as _patterns
 from ._frames import INK, MUTED, column, numbers, slots
+
+if TYPE_CHECKING:
+    from matplotlib.axes import Axes
 
 
 def strip_log(
@@ -22,12 +25,12 @@ def strip_log(
     desc: str | None = "GEOL_DESC",
     samples: Any = None,
     sample_top: str = "SAMP_TOP",
-    ax=None,
+    ax: Axes | None = None,
     title: str | None = None,
     wrap: int = 58,
     patterns: bool = True,
     tile_mm: float = 3.0,
-):
+) -> Axes:
     """Draw one borehole's strata, coloured by ``code``, with depth increasing down.
 
     ``geol`` holds one borehole's strata; ``samples``, if given, its samples.

@@ -2,6 +2,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 
+import numpy as np
 import pytest
 
 from outcrop import a_line, plasticity_chart, strip_log, u_line
@@ -24,7 +25,7 @@ def test_classify_uses_the_a_line_and_the_bs5930_zones():
 def test_chart_plots_text_typed_numbers_and_reports_what_it_dropped():
     frame = {"LLPL_LL": ["43", "", 57.0, None], "LLPL_PI": ["19", "5", 32.0, 1.0]}
     ax = plasticity_chart(frame)
-    assert sum(len(c.get_offsets()) for c in ax.collections) == 2
+    assert sum(np.shape(c.get_offsets())[0] for c in ax.collections) == 2
     assert any("2 row(s)" in t.get_text() for t in ax.texts)
 
 
@@ -44,7 +45,7 @@ def test_strip_log_runs_depth_downwards_and_skips_bad_strata():
 
 
 def test_strip_log_refuses_an_empty_log():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="no strata"):
         strip_log({"GEOL_TOP": [], "GEOL_BASE": [], "GEOL_LEG": [], "GEOL_DESC": []})
 
 
