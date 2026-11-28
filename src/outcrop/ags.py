@@ -54,6 +54,17 @@ def borehole_log(source: Any, hole: str, **options: Any) -> Figure:
     return _log.borehole_log(frames, hole=hole, **options)
 
 
+def borehole_log_pages(
+    source: Any, hole: str, *, scale: int = 50, **options: Any
+) -> list[Figure]:
+    """A log of ``hole`` at 1:``scale`` over as many sheets as it needs.
+
+    Options as for ``outcrop.borehole_log_pages``.
+    """
+    _ags, frames = _hole(source, hole)
+    return _log.borehole_log_pages(frames, hole=hole, scale=scale, **options)
+
+
 def strip_log(source: Any, hole: str, **options: Any) -> Axes:
     """A strip log of ``hole`` from an AGS4 file; options as for ``outcrop.strip_log``."""
     _ags, frames = _hole(source, hole)

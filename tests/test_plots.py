@@ -1,7 +1,16 @@
 import numpy as np
 import pytest
 
-from outcrop import Track, a_line, borehole_log, plasticity_chart, strip_log, u_line
+from outcrop import (
+    Track,
+    a_line,
+    borehole_log,
+    borehole_log_pages,
+    plasticity_chart,
+    save_pages,
+    strip_log,
+    u_line,
+)
 from outcrop.patterns import marks, primary_soil
 from outcrop.plasticity import classify
 
@@ -207,7 +216,7 @@ def test_overlapping_strata_count_a_sample_once():
     }
     fig = borehole_log(geol, samples={"SAMP_TOP": [1, 2, 99]})
     text = all_text(fig)
-    assert "3 samples" in text and "1 sample(s) not shown" in text
+    assert "2 samples" in text and "1 sample(s) in no stratum" in text
 
 
 def test_a_stratum_too_thin_for_a_line_is_counted_not_overprinted():
@@ -311,3 +320,95 @@ def test_a_pyarrow_table_is_read_like_any_other_frame():
         }
     )
     assert "CLAY" in all_text(borehole_log(table))
+
+
+DEEP = {
+    "GEOL_TOP": [0, 4, 12, 26],
+    "GEOL_BASE": [4, 12, 26, 33.5],
+    "GEOL_LEG": ["A", "B", "C", "D"],
+    "GEOL_DESC": ["Soft CLAY", "Loose SAND", "Stiff CLAY", "Dense GRAVEL"],
+}
+
+
+def sheet_text(fig):
+    return all_text(fig)
+
+
+def test_a_scaled_log_runs_over_as_many_sheets_as_the_hole_needs():
+    sheets = borehole_log_pages(DEEP, scale=50)  # 10 m a sheet, 33.5 m of hole
+    assert len(sheets) == 4
+    assert [fig.axes[1].get_ylim() for fig in sheets] == [
+        (10, 0),
+        (20, 10),
+        (30, 20),
+        (40, 30),
+    ]
+    assert "SHEET 2 OF 4" in sheet_text(sheets[1]) and "SCALE 1:50" in sheet_text(
+        sheets[1]
+    )
+
+
+def test_one_centimetre_on_a_scaled_sheet_is_the_scale_in_metres():
+    (sheet,) = borehole_log_pages(
+        {**DEEP, "GEOL_BASE": [4, 5, 6, 7], "GEOL_TOP": [0, 4, 5, 6]}
+    )
+    box = sheet.axes[1].get_position()
+    height_cm = box.height * sheet.get_figheight() * 2.54
+    assert height_cm == pytest.approx(20.0, abs=0.01)
+
+
+def test_a_stratum_crossing_a_sheet_is_marked_continued_and_closed_once():
+    sheets = borehole_log_pages(DEEP, scale=50)
+    first, second = sheet_text(sheets[0]), sheet_text(sheets[1])
+    assert "B: Loose SAND" in first and "(continued)" not in first
+    assert "B (continued): Loose SAND" in second and "C: Stiff CLAY" in second
+    assert (
+        "12.00" not in first and "12.00" in second
+    )  # the base is printed where it lies
+
+
+def test_the_last_sheet_rules_off_the_end_of_the_hole():
+    sheets = borehole_log_pages(DEEP, scale=50)
+    assert "End of hole at 33.50 m" in sheet_text(sheets[-1])
+    assert all("End of hole" not in sheet_text(fig) for fig in sheets[:-1])
+
+
+def test_samples_and_readings_land_on_exactly_one_sheet():
+    samples = {"SAMP_TOP": [1, 10, 15, 33.5], "SAMP_TYPE": ["U", "U", "U", "U"]}
+    track = Track({"D": [5, 10, 25], "V": [1, 2, 3]}, "D", "V", "v")
+    sheets = borehole_log_pages(DEEP, scale=50, samples=samples, tracks=[track])
+    listed = [
+        sum(
+            int(t.get_text().split(" × ")[0])
+            for t in fig.axes[5].texts
+            if " × " in t.get_text()
+        )
+        for fig in sheets
+    ]
+    assert listed == [1, 2, 0, 1]
+    assert (
+        len({fig.axes[6].get_xlim() for fig in sheets}) == 1
+    )  # one value scale throughout
+
+
+def test_a_scale_that_would_take_absurdly_many_sheets_is_refused():
+    kilometre = {
+        "GEOL_TOP": [0],
+        "GEOL_BASE": [1000],
+        "GEOL_LEG": ["A"],
+        "GEOL_DESC": ["CLAY"],
+    }
+    with pytest.raises(ValueError, match="sheets"):
+        borehole_log_pages(kilometre, scale=5)
+    with pytest.raises(ValueError, match="positive"):
+        borehole_log_pages(DEEP, scale=0)
+
+
+def test_sheets_save_as_one_pdf(tmp_path):
+    path = tmp_path / "log.pdf"
+    save_pages(borehole_log_pages(DEEP, scale=100), path)
+    assert (
+        path.read_bytes().count(b"/Type /Page\n")
+        + path.read_bytes().count(b"/Type /Page ")
+        >= 2
+    )

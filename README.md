@@ -6,6 +6,7 @@ Matplotlib plots for AGS4 geotechnical data.
 
 - `borehole_log(geol, proj=..., tracks=[...])`: a
   one-page borehole log with a project header and test results against depth.
+  `borehole_log_pages` draws the same at a true scale over several sheets.
 
 - `plasticity_chart(llpl)`: plasticity index against liquid limit, with the
   A-line, the U-line and the BS 5930 plasticity zones.
@@ -116,11 +117,29 @@ Data in all three: Netherlands Enterprise Agency (RVO) / Fugro, Hollandse Kust
 `examples/hkz3.py` is the script behind the gallery. It fetches its data with
 [laterite-quarry](https://github.com/niko86/laterite-quarry).
 
+## Deep holes: a log over several sheets
+
+`borehole_log` fits the whole hole on one sheet. For a hole too deep to read
+that way, `borehole_log_pages` draws it at a true scale over as many A4 sheets
+as it needs:
+
+```python
+from outcrop import borehole_log_pages, save_pages
+
+sheets = borehole_log_pages(frames, proj=ags["PROJ"], scale=50)  # 1:50, 10 m a sheet
+save_pages(sheets, "BH01.pdf")
+```
+
+Each sheet is numbered and carries the header. A stratum that crosses a sheet
+boundary is marked "(continued)" on the next sheet, its base is printed once,
+where it lies, and the last sheet rules off the end of the hole. Hatching and
+the test columns' value scales carry on unbroken from sheet to sheet.
+
 ## What this is not
 
-`borehole_log` draws the whole hole on one page, so a deep hole gets a small
-scale. It does not page a hole across continuation sheets, and its patterns
-cover the four basic soils only.
+A drawing-office log. A description too long for its stratum is cut short and
+counted, not carried over to a continuation sheet, and the patterns cover the
+four basic soils only.
 
 ## Related
 
