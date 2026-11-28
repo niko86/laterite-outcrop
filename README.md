@@ -18,11 +18,34 @@ default to the AGS4 heading names, and return the matplotlib axes so you can
 keep styling. Numbers typed as text are read as numbers; rows that cannot be
 plotted are left out and counted under the plot.
 
-**Status: early scaffold.** Not published to PyPI. Install from source:
+**Status: early scaffold.** Not published to PyPI yet, so install from GitHub.
+
+## Try it with uv
+
+Draw all three plots from a public dataset, with nothing installed first:
 
 ```bash
-pip install "laterite-outcrop @ git+https://github.com/niko86/laterite-outcrop"
+uv run https://raw.githubusercontent.com/niko86/laterite-outcrop/main/examples/hkz3.py
 ```
+
+The script declares its own dependencies, so uv builds a throwaway
+environment for it. It writes `borehole_log.png`, `striplog.png` and
+`plasticity.png` to the current directory.
+
+Add it to a uv project:
+
+```bash
+uv add "laterite-outcrop @ git+https://github.com/niko86/laterite-outcrop"
+uv add laterite          # to read AGS4 files
+```
+
+Or use it for one command without a project:
+
+```bash
+uv run --with laterite --with "laterite-outcrop @ git+https://github.com/niko86/laterite-outcrop" python my_plot.py
+```
+
+## Use
 
 ```python
 import laterite
@@ -58,7 +81,7 @@ test results you add as columns.
 Data in all three: Netherlands Enterprise Agency (RVO) / Fugro, Hollandse Kust
 (zuid) Wind Farm Site III.
 
-`examples/hkz3.py` renders all three from a public Fugro dataset fetched with
+`examples/hkz3.py` is the script behind the gallery. It fetches its data with
 [laterite-quarry](https://github.com/niko86/laterite-quarry).
 
 ## What this is not
@@ -78,6 +101,7 @@ cover the four basic soils only.
 ```bash
 uv sync
 uv run ruff check . && uv run ruff format --check . && uv run ty check && uv run pytest -q
+uv run examples/hkz3.py docs   # redraw the gallery
 ```
 
 MIT licensed.

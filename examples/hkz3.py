@@ -1,7 +1,20 @@
-"""Render both plots from the Fugro Hollandse Kust (zuid) site III boreholes.
+# /// script
+# requires-python = ">=3.12"
+# dependencies = [
+#     "laterite>=0.17.1",
+#     "laterite-outcrop @ git+https://github.com/niko86/laterite-outcrop",
+#     "laterite-quarry[rvo] @ git+https://github.com/niko86/laterite-quarry",
+# ]
+# ///
+"""Draw a borehole log, a strip log and a plasticity chart from public data.
 
-Fetch the data first with laterite-quarry: ``quarry rvo pull hkz-wfs3-bh``.
-Usage: ``python examples/hkz3.py <mirrored-dataset-dir> <output-dir>``
+Run it with uv, from anywhere; the header above installs what it needs:
+
+    uv run examples/hkz3.py [output-dir]
+
+The data is the Fugro Hollandse Kust (zuid) site III boreholes, published by
+the Netherlands Enterprise Agency (RVO). laterite-quarry downloads it once and
+keeps it; later runs make no requests.
 """
 
 import sys
@@ -13,10 +26,16 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import polars as pl
+from laterite_quarry import cli as quarry
+from laterite_quarry import store
 
 from outcrop import Track, borehole_log, plasticity_chart, strip_log
 
-data, out = Path(sys.argv[1]), Path(sys.argv[2])
+out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path()
+out.mkdir(parents=True, exist_ok=True)
+if quarry.main(["rvo", "pull", "hkz-wfs3-bh"]) != 0:
+    sys.exit("could not fetch the dataset")
+data = store.dataset_dir("rvo", "hkz-wfs3-bh")
 credit = (
     "Data: Netherlands Enterprise Agency (RVO) / Fugro, Hollandse Kust (zuid) WFS III"
 )
