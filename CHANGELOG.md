@@ -1,8 +1,10 @@
 # Changelog
 
-Notable changes to laterite-outcrop. Not yet released.
+Notable changes to laterite-outcrop.
 
-## Unreleased
+## 0.1.0 - 2026-11-28
+
+First release.
 
 - `borehole_log` and `Track`: a one-page log with a header from `PROJ` and
   `LOCA`, levels, a hatched legend, descriptions, samples and test columns.
