@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from ._frames import GRID, INK, MUTED, OTHER, column, numbers, plain, slots, text
+from ._frames import GRID, INK, MUTED, OTHER, column, group, numbers, plain, slots, text
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
@@ -59,8 +59,8 @@ def plasticity_chart(
 ) -> Axes:
     """Plot liquid limit against plasticity index on a BS 5930 plasticity chart.
 
-    ``frame`` is anything with columns: a polars or pandas frame, or a dict of
-    lists. ``by`` names a column to colour the points by; past eight groups
+    ``frame`` is the ``LLPL`` group as a polars frame (or pandas, or a dict of
+    lists), or the ``{group: frame}`` dict from laterite's ``.frames()``. ``by`` names a column to colour the points by; past eight groups
     the rest share one "Other" entry. Rows missing either value are left out,
     and results beyond the chart's range cannot be seen; both are counted
     under the chart.
@@ -71,6 +71,7 @@ def plasticity_chart(
     if ax is None:
         _, ax = plt.subplots(figsize=(8, 5.2), layout="constrained")
 
+    frame = group(frame, "LLPL", ll)
     xs, ys = numbers(column(frame, ll)), numbers(column(frame, pi))
     groups = (
         [text(g) or "Unspecified" for g in column(frame, by)] if by else [""] * len(xs)

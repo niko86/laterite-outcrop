@@ -50,27 +50,17 @@ ax.figure.text(0.99, 0.01, credit, ha="right", fontsize=7, color="#6b6b6b")
 ax.figure.savefig(out / "plasticity.png", dpi=200)
 plt.close(ax.figure)
 
-frames = (
-    laterite.read(next(f for f in files if "BH01-SA" in f.name))
-    .at("LOCA", ["HKZ3-BH01-SA"])
-    .frames()
-)
-ax = strip_log(
-    frames["GEOL"],
-    samples=frames["SAMP"],
-    code="GEOL_STAT",
-    title="HKZ3-BH01-SA: strata by soil unit",
-)
+ags = laterite.read(next(f for f in files if "BH01-SA" in f.name))
+frames = ags.at("LOCA", ["HKZ3-BH01-SA"]).frames()
+
+ax = strip_log(frames, code="GEOL_STAT", title="HKZ3-BH01-SA: strata by soil unit")
 ax.figure.text(0.99, 0.01, credit, ha="right", fontsize=7, color="#6b6b6b")
 ax.figure.savefig(out / "striplog.png", dpi=200)
 plt.close(ax.figure)
 
-ags = laterite.read(next(f for f in files if "BH01-SA" in f.name))
 fig = borehole_log(
-    frames["GEOL"],
-    loca=frames["LOCA"],
+    frames,
     proj=ags["PROJ"],
-    samples=frames["SAMP"],
     code="GEOL_STAT",
     tracks=[
         Track(frames["LDEN"], "SPEC_DPTH", "LDEN_BDEN", "Unit weight\n(kN/m³)"),

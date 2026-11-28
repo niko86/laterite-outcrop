@@ -15,3 +15,5 @@ First release.
 - Type hints throughout, shipped with a `py.typed` marker.
 - Missing values (nulls, NaN, NaT) are treated as missing throughout, and
   text taken from data is never read as maths.
+- Each plot takes one group's frame or the `{group: frame}` dict from
+  laterite's `.frames()`; `hole=` picks one borehole out of data holding several.

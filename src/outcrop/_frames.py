@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from typing import Any
 
 #: Categorical hues in a fixed order. A series keeps its slot for as long as it
@@ -26,10 +27,66 @@ GRID = "#e4e4e4"
 def column(frame: Any, name: str) -> list:
     """One column as a plain list, from a polars or pandas frame or a dict of lists."""
     col = frame[name]
-    for method in ("to_list", "tolist"):
+    # polars and pandas, numpy-backed pandas, then a pyarrow table from laterite.compat.
+    for method in ("to_list", "tolist", "to_pylist"):
         if hasattr(col, method):
             return getattr(col, method)()
     return list(col)
+
+
+def group(source: Any, code: str, marker: str) -> Any:
+    """The frame for one AGS4 group, from a frame or from a dict of groups.
+
+    ``source`` may be the group's own frame, or the ``{code: frame}`` dict that
+    laterite's ``.frames()`` returns. The two are told apart by ``marker``, a
+    heading the frame itself would have: a dict of lists holding ``GEOL_TOP`` is
+    a frame, and a dict holding ``GEOL`` is a set of groups.
+    """
+    if isinstance(source, Mapping) and marker not in source and code in source:
+        return source[code]
+    return source
+
+
+def other(source: Any, code: str) -> Any:
+    """Another group out of the same dict of groups, or None if there is none."""
+    if isinstance(source, Mapping) and code in source and len(code) == 4:
+        return source[code]
+    return None
+
+
+class _Rows:
+    """Some rows of a frame, read a column at a time."""
+
+    def __init__(self, frame: Any, keep: list[int]) -> None:
+        self._frame, self._keep = frame, keep
+
+    def __getitem__(self, name: str) -> list:
+        values = column(self._frame, name)
+        return [values[i] for i in self._keep]
+
+
+def for_hole(frame: Any, hole: str | None, key: str = "LOCA_ID") -> Any:
+    """The rows of ``frame`` for one hole.
+
+    A frame with no ``LOCA_ID`` column, or holding a single hole, is returned
+    as it is. One holding several holes needs ``hole`` to say which: drawing
+    them as one would stack different boreholes into a single log.
+    """
+    if frame is None:
+        return None
+    try:
+        ids = [text(v) for v in column(frame, key)]
+    except Exception:
+        return frame
+    found = sorted({i for i in ids if i})
+    if hole is None:
+        if len(found) > 1:
+            shown = ", ".join(found[:4]) + (", …" if len(found) > 4 else "")
+            raise ValueError(
+                f"the data holds {len(found)} holes ({shown}); pass hole=... to pick one"
+            )
+        return frame
+    return _Rows(frame, [i for i, v in enumerate(ids) if v == hole])
 
 
 def is_blank(value: object) -> bool:

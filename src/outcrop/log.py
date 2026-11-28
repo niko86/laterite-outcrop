@@ -20,9 +20,12 @@ from ._frames import (
     MUTED,
     SERIES,
     column,
+    for_hole,
+    group,
     is_blank,
     nice_step,
     numbers,
+    other,
     plain,
     slots,
     text,
@@ -224,6 +227,7 @@ def _header(
 def borehole_log(
     geol: Any,
     *,
+    hole: str | None = None,
     loca: Any = None,
     proj: Any = None,
     samples: Any = None,
@@ -237,8 +241,11 @@ def borehole_log(
 ) -> Figure:
     """Draw one borehole as an A4 log and return the figure.
 
-    ``geol``, ``loca``, ``proj`` and ``samples`` are that hole's AGS4 groups as
-    frames; all but ``geol`` are optional and their parts simply stay blank.
+    ``geol`` is the ``GEOL`` group, or the ``{group: frame}`` dict from
+    laterite's ``.frames()``, which then also supplies ``LOCA``, ``SAMP`` and
+    ``PROJ`` where it has them. ``loca``, ``proj`` and ``samples`` pass those
+    groups directly; any left out simply stays blank. Data holding several
+    holes needs ``hole`` to say which one to draw.
     ``tracks`` adds a column per test result. Text is fitted to its cell by its
     drawn width. Whatever does not fit or cannot be drawn is counted in the
     footer: strata without usable depths, descriptions cut short or left off
@@ -248,6 +255,10 @@ def borehole_log(
     from matplotlib.figure import Figure
     from matplotlib.ticker import MaxNLocator
 
+    loca = for_hole(other(geol, "LOCA") if loca is None else loca, hole)
+    samples = for_hole(other(geol, "SAMP") if samples is None else samples, hole)
+    proj = other(geol, "PROJ") if proj is None else proj
+    geol = for_hole(group(geol, "GEOL", top), hole)
     strata, dropped = _strata(geol, top, base, code, desc)
     if not strata:
         raise ValueError("no strata with both a top and a base depth")
@@ -378,8 +389,8 @@ def borehole_log(
         pts = sorted(
             (d, v)
             for d, v in zip(
-                numbers(column(track.frame, track.depth)),
-                numbers(column(track.frame, track.value)),
+                numbers(column(for_hole(track.frame, hole), track.depth)),
+                numbers(column(for_hole(track.frame, hole), track.value)),
                 strict=True,
             )
             if d is not None and v is not None

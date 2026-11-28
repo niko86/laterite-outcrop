@@ -4,18 +4,16 @@ An outcrop is where the ground shows itself. This library is where AGS4 data doe
 
 Matplotlib plots for AGS4 geotechnical data.
 
-- `borehole_log(geol, loca=..., proj=..., samples=..., tracks=[...])`: a
+- `borehole_log(geol, proj=..., tracks=[...])`: a
   one-page borehole log with a project header and test results against depth.
 
 - `plasticity_chart(llpl)`: plasticity index against liquid limit, with the
   A-line, the U-line and the BS 5930 plasticity zones.
-- `strip_log(geol, samples=...)`: one borehole's strata as a column against
+- `strip_log(geol)`: one borehole's strata as a column against
   depth, with sample depths marked. Strata described as CLAY, SILT, SAND or
   GRAVEL are hatched with that soil's pattern.
 
-All take the polars frames laterite returns. They only read named columns,
-so a pandas frame or a dict of lists works too. They
-default to the AGS4 heading names, and return what they drew so you can keep
+All default to the AGS4 heading names, and return what they drew so you can keep
 styling: the axes from `plasticity_chart` and `strip_log`, the figure from
 `borehole_log`. A missing value (a null, an empty string or NaN) is never
 drawn as a value. Numbers typed as text are read as numbers; rows that cannot be
@@ -58,19 +56,26 @@ import laterite
 from outcrop import Track, borehole_log, plasticity_chart, strip_log
 
 ags = laterite.read("site.ags")
-frames = ags.at("LOCA", ["BH01"]).frames()
+frames = ags.at("LOCA", ["BH01"]).frames()  # {group: frame} for one hole
 
 borehole_log(
-    frames["GEOL"],
-    loca=frames["LOCA"],
+    frames,
     proj=ags["PROJ"],
-    samples=frames["SAMP"],
     tracks=[Track(frames["ISPT"], "ISPT_TOP", "ISPT_NVAL", "SPT N")],
 ).savefig("log.pdf")
 
-plasticity_chart(frames["LLPL"]).figure.savefig("plasticity.png", dpi=200)
-strip_log(frames["GEOL"], samples=frames["SAMP"]).figure.savefig("strip.png", dpi=200)
+strip_log(frames).figure.savefig("strip.png", dpi=200)
+plasticity_chart(ags["LLPL"], by="LOCA_ID").figure.savefig("plasticity.png", dpi=200)
 ```
+
+Each plot takes either one group's frame or the whole `{group: frame}` dict
+that laterite's `.frames()` returns, and finds `GEOL`, `LOCA`, `SAMP`, `PROJ`
+or `LLPL` in it. A log is of one hole: if the data holds several, pass
+`hole="BH01"`.
+
+outcrop does not import laterite. It reads named columns from whatever it is
+given, so laterite's polars frames work, as do the pandas frames and pyarrow
+tables from `laterite.compat`, and a plain dict of lists.
 
 ## Gallery
 

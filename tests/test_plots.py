@@ -245,3 +245,69 @@ def test_a_word_wider_than_its_room_is_trimmed_on_every_line():
     fit = _Fitter(Figure())
     lines, cut = fit.wrap("W" * 80 + " tail end", 100, 8, 3)
     assert cut and all(fit.width(x, 8) <= 100 for x in lines)
+
+
+def groups_of_two_holes():
+    import polars as pl
+
+    return {
+        "LOCA": pl.DataFrame({"LOCA_ID": ["BH1", "BH2"], "LOCA_GL": [10.0, 20.0]}),
+        "GEOL": pl.DataFrame(
+            {
+                "LOCA_ID": ["BH1", "BH2", "BH2"],
+                "GEOL_TOP": [0.0, 0.0, 3.0],
+                "GEOL_BASE": [4.0, 3.0, 8.0],
+                "GEOL_LEG": ["A", "B", "C"],
+                "GEOL_DESC": ["Soft CLAY", "Loose SAND", "Dense GRAVEL"],
+            }
+        ),
+        "SAMP": pl.DataFrame(
+            {
+                "LOCA_ID": ["BH1", "BH2", "BH2"],
+                "SAMP_TOP": [1.0, 1.0, 5.0],
+                "SAMP_TYPE": ["U", "D", "D"],
+            }
+        ),
+        "LLPL": pl.DataFrame(
+            {
+                "LOCA_ID": ["BH1", "BH2"],
+                "LLPL_LL": [40.0, 55.0],
+                "LLPL_PI": [20.0, 30.0],
+            }
+        ),
+        "PROJ": pl.DataFrame({"PROJ_NAME": ["Two Hole Site"]}),
+    }
+
+
+def test_the_plots_take_the_dict_of_groups_laterite_returns():
+    groups = groups_of_two_holes()
+    fig = borehole_log(groups, hole="BH2")
+    text = all_text(fig)
+    assert "Two Hole Site" in text and "BH2" in text and "20.00 m" in text
+    assert "Loose SAND" in text and "Soft CLAY" not in text
+    assert "2 samples" in text
+    assert len(strip_log(groups, hole="BH1").patches) == 1
+    assert legend_labels(plasticity_chart(groups, by="LOCA_ID")) == ["BH1", "BH2"]
+
+
+def test_several_holes_in_one_frame_must_be_told_apart():
+    groups = groups_of_two_holes()
+    with pytest.raises(ValueError, match="holds 2 holes"):
+        borehole_log(groups)
+    with pytest.raises(ValueError, match="holds 2 holes"):
+        strip_log(groups["GEOL"])
+    with pytest.raises(ValueError, match="no strata"):
+        borehole_log(groups, hole="BH9")
+
+
+def test_a_pyarrow_table_is_read_like_any_other_frame():
+    pa = pytest.importorskip("pyarrow")
+    table = pa.table(
+        {
+            "GEOL_TOP": [0.0],
+            "GEOL_BASE": [2.0],
+            "GEOL_LEG": [None],
+            "GEOL_DESC": ["CLAY"],
+        }
+    )
+    assert "CLAY" in all_text(borehole_log(table))

@@ -10,7 +10,7 @@ import textwrap
 from typing import TYPE_CHECKING, Any
 
 from . import patterns as _patterns
-from ._frames import INK, MUTED, column, numbers, plain, slots
+from ._frames import INK, MUTED, column, for_hole, group, numbers, other, plain, slots
 from ._frames import strata as _strata
 
 if TYPE_CHECKING:
@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 def strip_log(
     geol: Any,
     *,
+    hole: str | None = None,
     top: str = "GEOL_TOP",
     base: str = "GEOL_BASE",
     code: str = "GEOL_LEG",
@@ -34,7 +35,9 @@ def strip_log(
 ) -> Axes:
     """Draw one borehole's strata, coloured by ``code``, with depth increasing down.
 
-    ``geol`` holds one borehole's strata; ``samples``, if given, its samples.
+    ``geol`` is the ``GEOL`` group, or the ``{group: frame}`` dict from
+    laterite's ``.frames()``, whose ``SAMP`` group then supplies ``samples``.
+    Data holding several holes needs ``hole`` to say which one to draw.
     Strata missing a top or base depth are left out and counted under the plot.
 
     With ``patterns``, a stratum whose description names CLAY, SILT, SAND or
@@ -46,6 +49,10 @@ def strip_log(
     import matplotlib.pyplot as plt
     from matplotlib.patches import Patch
 
+    if samples is None:
+        samples = other(geol, "SAMP")
+    geol = for_hole(group(geol, "GEOL", top), hole)
+    samples = for_hole(samples, hole)
     strata, dropped = _strata(geol, top, base, code, desc)
     if not strata:
         raise ValueError("no strata with both a top and a base depth")
