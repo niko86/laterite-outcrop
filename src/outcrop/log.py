@@ -141,10 +141,11 @@ def _header(
         ha="right",
         va="center",
     )
-    name = fit.trim(
-        _show(_first(proj, "PROJ_NAME")), width_pt * 0.976 - hole_w - 14, 10, "bold"
-    )
-    ax.text(0.012, 0.775, name, fontsize=10, weight="bold", color=INK, va="center")
+    full, room = _show(_first(proj, "PROJ_NAME")), width_pt * 0.976 - hole_w - 24
+    # Step the project name down a size or two before cutting it short.
+    size = next((s for s in (10, 9, 8) if fit.width(full, s, "bold") <= room), 8)
+    name = fit.trim(full, room, size, "bold")
+    ax.text(0.012, 0.775, name, fontsize=size, weight="bold", color=INK, va="center")
 
     datum = _first(loca, "LOCA_DATM") or _first(loca, "LOCA_ZDTM")
     level = _show(_first(loca, "LOCA_GL"), "m") + (f" ({datum})" if datum else "")
@@ -167,7 +168,7 @@ def _header(
         ax.plot([k / 4, k / 4], [0, title_floor], color=INK, lw=0.4)
     for k in range(1, 3):
         ax.plot([0, 1], [k * row_h, k * row_h], color=INK, lw=0.4)
-    cell_pt = width_pt / 4 - 2 * _PAD_PT - 4
+    cell_pt = width_pt / 4 - 0.012 * width_pt - 2 * _PAD_PT
     for i, (label, value) in enumerate(cells):
         x = (i % 4) / 4 + 0.012
         top = title_floor - (i // 4) * row_h
@@ -229,7 +230,7 @@ def borehole_log(
     _header(fig, fit, (left, 0.845, right - left, 0.115), proj, loca, hole)
 
     has_samples = samples is not None
-    widths = [0.065, 0.085, 0.085, 0.44] + ([0.075] if has_samples else [])
+    widths = [0.065, 0.085, 0.085, 0.43] + ([0.085] if has_samples else [])
     titles = ["Depth\n(m)", "Base\n(level)", "Legend", "Description"]
     titles += ["Samples"] if has_samples else []
     widths += [0.25 / max(1, len(tracks))] * len(tracks)
@@ -307,7 +308,7 @@ def borehole_log(
         except Exception:  # a frame without the column just loses the type codes
             kinds = [None] * len(depths)
         taken = [
-            (d, str(k or "sample"))
+            (d, str(k or ""))
             for d, k in zip(depths, kinds, strict=True)
             if d is not None
         ]
@@ -320,7 +321,10 @@ def borehole_log(
                 if t <= at < b or (last and at == b):
                     tally[kind] = tally.get(kind, 0) + 1
             room = max(0, int(((b - t) * per_m - 0.07) / _LINE_IN))
-            lines = [f"{count} × {kind}" for kind, count in sorted(tally.items())]
+            lines = [
+                f"{count} × {kind}" if kind else str(count)
+                for kind, count in sorted(tally.items())
+            ]
             shown = lines[:room]
             counted += sum(tally[k] for k in sorted(tally)[: len(shown)])
             ax_samp.annotate(
@@ -361,7 +365,7 @@ def borehole_log(
         f"1 cm : {depth / (body_in * 2.54):.1f} m",
     ]
     if counted or uncounted:
-        notes.append(f"{counted + uncounted} samples, counted by type per stratum")
+        notes.append(f"{counted + uncounted} samples, by type per stratum")
     if uncounted:
         notes.append(f"{uncounted} sample(s) not shown")
     if shortened:
@@ -371,25 +375,21 @@ def borehole_log(
     if dropped:
         notes.append(f"{dropped} stratum row(s) without usable depths left out")
     width_pt = (right - left) * A4[0] * 72
-    credit_w = fit.width(credit, 6.3) + 12 if credit else 0
-    fig.text(
-        left,
-        0.045,
-        fit.trim(" · ".join(notes), width_pt - credit_w, 6.3),
-        fontsize=6.3,
-        color=MUTED,
-        va="top",
-    )
-    if credit:
-        fig.text(right, 0.045, credit, fontsize=6.3, color=MUTED, va="top", ha="right")
     key = (
         "Legend colour: "
         + ", ".join(str(k) for k in colours)
         + ". Pattern: principal soil."
     )
-    fig.text(
-        left, 0.031, fit.trim(key, width_pt, 6.3), fontsize=6.3, color=MUTED, va="top"
-    )
+    credit_w = fit.width(credit, 6.3) + 12 if credit else 0
+    for y, text, room in (
+        (0.045, " · ".join(notes), width_pt),
+        (0.031, key, width_pt - credit_w),
+    ):
+        fig.text(
+            left, y, fit.trim(text, room, 6.3), fontsize=6.3, color=MUTED, va="top"
+        )
+    if credit:
+        fig.text(right, 0.031, credit, fontsize=6.3, color=MUTED, va="top", ha="right")
 
     if hatched:
         from matplotlib.backends.backend_agg import FigureCanvasAgg

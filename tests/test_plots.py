@@ -1,7 +1,3 @@
-import matplotlib
-
-matplotlib.use("Agg")
-
 import numpy as np
 import pytest
 
@@ -73,13 +69,12 @@ def test_borehole_log_fills_its_header_and_counts_what_it_drops():
     loca = {"LOCA_ID": ["BH1"], "LOCA_GL": [12.5], "LOCA_FDEP": ["10.0"]}
     proj = {"PROJ_NAME": ["Test Site"], "PROJ_ID": ["P1"]}
     track = Track({"D": [1.0, 5.0], "V": [40.0, 90.0]}, "D", "V", "cu (kPa)")
-    fig = borehole_log(
-        geol, loca=loca, proj=proj, samples={"SAMP_TOP": [1.0, 3.0]}, tracks=[track]
-    )
+    samples = {"SAMP_TOP": [1.0, 3.0], "SAMP_TYPE": ["U", "D"]}
+    fig = borehole_log(geol, loca=loca, proj=proj, samples=samples, tracks=[track])
     assert len(fig.axes) == 7  # header, five fixed columns, one track
     assert len(fig.axes[6].lines) == 3  # two stratum rules and the readings
     samples_text = " ".join(a.get_text() for a in fig.axes[5].texts)
-    assert "1 × sample" in samples_text
+    assert "1 × U" in samples_text and "1 × D" in samples_text
     header = " ".join(t.get_text() for t in fig.axes[0].texts)
     assert "Test Site" in header and "BH1" in header and "12.50 m" in header
     assert fig.axes[1].get_ylim() == (10.0, 0.0)  # runs to the final depth
