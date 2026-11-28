@@ -2,6 +2,13 @@
 
 Notable changes to laterite-outcrop.
 
+## 0.1.2 - 2026-11-28
+
+No change to the library. The README now describes the Geology column and
+`unit_names` that 0.1.1 added, says what the example script writes, and no
+longer reuses the name `ags` for both a file handle and the module. The
+example script asks for 0.1.1 or later.
+
 ## 0.1.1 - 2026-11-28
 
 A log of a hole with many strata in few units read as the same thing said
