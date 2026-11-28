@@ -471,5 +471,13 @@ def test_strata_are_drawn_in_depth_order_whatever_order_the_file_has_them():
     }
     described = [t.get_text() for t in col(borehole_log(shuffled), "desc").texts]
     assert described == ["Soft CLAY", "Loose SAND", "Dense GRAVEL"]
-    bars = [(bar.get_y(), bar.get_height()) for bar in strip_log(shuffled).patches]
-    assert bars == [(0.0, 2.5), (2.5, 3.5), (6.0, 3.0)]
+    ax = strip_log(shuffled)
+    to_data = ax.transData.inverted()
+    bars = [
+        tuple(
+            round(float(v), 6)
+            for v in sorted(to_data.transform(bar.get_extents())[:, 1])
+        )
+        for bar in ax.patches
+    ]
+    assert bars == [(0.0, 2.5), (2.5, 6.0), (6.0, 9.0)]  # top and base of each bar
