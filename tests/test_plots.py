@@ -55,16 +55,33 @@ def test_strip_log_refuses_an_empty_log():
 
 
 def test_primary_soil_is_the_capitalised_one():
-    assert primary_soil("Firm brown sandy CLAY with gravel") == "CLAY"
-    assert primary_soil("Very dense silica medium SAND, with shells") == "SAND"
-    assert primary_soil("MADE GROUND: brick fill") is None
+    assert primary_soil("Firm brown sandy CLAY with gravel") == "clay"
+    assert primary_soil("Very dense silica medium SAND, with shells") == "sand"
+    assert primary_soil("(MADE GROUND) Dark brown clayey sandy GRAVEL") == "made ground"
+    assert primary_soil("Weak grey SANDSTONE") == "sandstone"
+    assert primary_soil("grey sandy clay") is None  # lower case names a modifier
     assert primary_soil(None) is None
 
 
+def test_an_ags_legend_code_names_the_pattern_when_the_description_does_not():
+    assert primary_soil("fill", "102") == "made ground"
+    assert primary_soil("", "401") == "sand"
+    assert primary_soil("Stiff CLAY", "401") == "clay"  # the description wins
+    assert primary_soil("", "A") is None
+
+
+def test_every_named_pattern_draws_something():
+    from outcrop.patterns import SOILS
+
+    for soil in SOILS:
+        drawn = [marks(soil, i, j) for i in range(2) for j in range(2)]
+        assert any(lines or polys or ellipses for lines, polys, ellipses in drawn), soil
+
+
 def test_pattern_marks_repeat_for_the_same_tile():
-    assert marks("SAND", 3, 7) == marks("SAND", 3, 7)
-    assert marks("SAND", 3, 7) != marks("SAND", 4, 7)
-    assert marks("PEAT", 0, 0) == ([], [])
+    assert marks("sand", 3, 7) == marks("sand", 3, 7)
+    assert marks("sand", 3, 7) != marks("sand", 4, 7)
+    assert marks("no such soil", 0, 0) == ([], [], [])
 
 
 def test_borehole_log_fills_its_header_and_counts_what_it_drops():
@@ -80,14 +97,13 @@ def test_borehole_log_fills_its_header_and_counts_what_it_drops():
     track = Track({"D": [1.0, 5.0], "V": [40.0, 90.0]}, "D", "V", "cu (kPa)")
     samples = {"SAMP_TOP": [1.0, 3.0], "SAMP_TYPE": ["U", "D"]}
     fig = borehole_log(geol, loca=loca, proj=proj, samples=samples, tracks=[track])
-    assert len(fig.axes) == 7  # header, five fixed columns, one track
-    assert len(fig.axes[6].lines) == 3  # two stratum rules and the readings
-    samples_text = " ".join(a.get_text() for a in fig.axes[5].texts)
+    assert len(col(fig, "track0").lines) == 3  # two stratum rules and the readings
+    samples_text = " ".join(a.get_text() for a in col(fig, "samples").texts)
     assert "1 × U" in samples_text and "1 × D" in samples_text
-    header = " ".join(t.get_text() for t in fig.axes[0].texts)
+    header = " ".join(t.get_text() for t in col(fig, "header").texts)
     assert "Test Site" in header and "BH1" in header and "12.50 m" in header
-    assert fig.axes[1].get_ylim() == (10.0, 0.0)  # runs to the final depth
-    footer = " ".join(t.get_text() for t in fig.texts)
+    assert col(fig, "depth").get_ylim() == (10.0, 0.0)  # runs to the final depth
+    footer = all_text(fig)
     assert "1 stratum row(s)" in footer and "2 samples" in footer
 
 
@@ -97,11 +113,10 @@ def test_borehole_log_needs_only_geol():
 
 
 def test_log_text_is_fitted_to_its_cell_by_drawn_width():
-    from matplotlib.figure import Figure
 
     from outcrop.log import _Fitter
 
-    fit = _Fitter(Figure())
+    fit = _Fitter()
     assert fit.width("WWWW", 8) > 2 * fit.width("iiii", 8)
     trimmed = fit.trim("A very long client name indeed", 60, 8)
     assert trimmed.endswith("…") and fit.width(trimmed, 8) <= 60
@@ -116,6 +131,10 @@ GEOL = {
     "GEOL_LEG": ["A", "B"],
     "GEOL_DESC": ["Soft CLAY", "SAND"],
 }
+
+
+def col(fig, name):
+    return next(ax for ax in fig.axes if ax.get_label() == name)
 
 
 def legend_labels(ax):
@@ -182,7 +201,7 @@ def test_any_depth_gets_a_scale(depth):
         "GEOL_DESC": ["CLAY"],
     }
     fig = borehole_log(geol)
-    assert 3 <= len(fig.axes[1].texts) <= 14
+    assert 3 <= len(col(fig, "depth").texts) <= 14
 
 
 def test_a_dollar_sign_in_data_is_drawn_as_text():
@@ -238,7 +257,7 @@ def test_readings_outside_the_hole_are_counted():
 def test_every_track_is_drawn_however_many_there_are():
     tracks = [Track({"D": [1], "V": [5]}, "D", "V", f"t{i}") for i in range(10)]
     fig = borehole_log(GEOL, tracks=tracks)
-    assert all(len(ax.lines) == 3 for ax in fig.axes[5:])
+    assert all(len(col(fig, f"track{n}").lines) == 3 for n in range(10))
 
 
 def test_strip_log_counts_samples_outside_the_log():
@@ -247,11 +266,10 @@ def test_strip_log_counts_samples_outside_the_log():
 
 
 def test_a_word_wider_than_its_room_is_trimmed_on_every_line():
-    from matplotlib.figure import Figure
 
     from outcrop.log import _Fitter
 
-    fit = _Fitter(Figure())
+    fit = _Fitter()
     lines, cut = fit.wrap("W" * 80 + " tail end", 100, 8, 3)
     assert cut and all(fit.width(x, 8) <= 100 for x in lines)
 
@@ -337,22 +355,20 @@ def sheet_text(fig):
 def test_a_scaled_log_runs_over_as_many_sheets_as_the_hole_needs():
     sheets = borehole_log_pages(DEEP, scale=50)  # 10 m a sheet, 33.5 m of hole
     assert len(sheets) == 4
-    assert [fig.axes[1].get_ylim() for fig in sheets] == [
+    assert [col(fig, "depth").get_ylim() for fig in sheets] == [
         (10, 0),
         (20, 10),
         (30, 20),
         (40, 30),
     ]
-    assert "SHEET 2 OF 4" in sheet_text(sheets[1]) and "SCALE 1:50" in sheet_text(
-        sheets[1]
-    )
+    assert "2 of 4 at 1:50" in sheet_text(sheets[1])
 
 
 def test_one_centimetre_on_a_scaled_sheet_is_the_scale_in_metres():
     (sheet,) = borehole_log_pages(
         {**DEEP, "GEOL_BASE": [4, 5, 6, 7], "GEOL_TOP": [0, 4, 5, 6]}
     )
-    box = sheet.axes[1].get_position()
+    box = col(sheet, "depth").get_position()
     height_cm = box.height * sheet.get_figheight() * 2.54
     assert height_cm == pytest.approx(20.0, abs=0.01)
 
@@ -360,8 +376,9 @@ def test_one_centimetre_on_a_scaled_sheet_is_the_scale_in_metres():
 def test_a_stratum_crossing_a_sheet_is_marked_continued_and_closed_once():
     sheets = borehole_log_pages(DEEP, scale=50)
     first, second = sheet_text(sheets[0]), sheet_text(sheets[1])
-    assert "B: Loose SAND" in first and "(continued)" not in first
-    assert "B (continued): Loose SAND" in second and "C: Stiff CLAY" in second
+    assert "Loose SAND" in first and "(continued)" not in first
+    assert "continued overleaf" in first
+    assert "(continued) Loose SAND" in second and "Stiff CLAY" in second
     assert (
         "12.00" not in first and "12.00" in second
     )  # the base is printed where it lies
@@ -380,14 +397,14 @@ def test_samples_and_readings_land_on_exactly_one_sheet():
     listed = [
         sum(
             int(t.get_text().split(" × ")[0])
-            for t in fig.axes[5].texts
+            for t in col(fig, "samples").texts
             if " × " in t.get_text()
         )
         for fig in sheets
     ]
     assert listed == [1, 2, 0, 1]
     assert (
-        len({fig.axes[6].get_xlim() for fig in sheets}) == 1
+        len({col(fig, "track0").get_xlim() for fig in sheets}) == 1
     )  # one value scale throughout
 
 
@@ -412,3 +429,33 @@ def test_sheets_save_as_one_pdf(tmp_path):
         + path.read_bytes().count(b"/Type /Page ")
         >= 2
     )
+
+
+def test_water_strikes_get_a_column_and_a_remark():
+    water = {"WSTG_DPTH": [3.5, 7.0], "WSTG_ROSE": [3.3, None]}
+    fig = borehole_log(GEOL, water=water)
+    marks_drawn = col(fig, "water").lines
+    assert len(marks_drawn) == 3  # two strikes and one rise
+    assert "Groundwater first struck at 3.50 m." in all_text(fig)
+    assert not [ax for ax in borehole_log(GEOL).axes if ax.get_label() == "water"]
+
+
+def test_the_legend_is_plain_unless_colour_is_asked_for():
+    plain_fill = col(borehole_log(GEOL), "legend").patches[0].get_facecolor()
+    tinted = col(borehole_log(GEOL, colour=True), "legend").patches[0].get_facecolor()
+    assert plain_fill[:3] == (1.0, 1.0, 1.0) and tinted[:3] != (1.0, 1.0, 1.0)
+    assert "Legend colour: A, B" in all_text(borehole_log(GEOL, colour=True))
+
+
+def test_header_text_never_runs_past_its_cell():
+    long = "A VERY LONG PROJECT NAME THAT GOES ON AND ON " * 4
+    fig = borehole_log(GEOL, proj={"PROJ_NAME": [long], "PROJ_ID": ["P" * 80]})
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+
+    canvas = FigureCanvasAgg(fig)
+    canvas.draw()
+    header = col(fig, "header")
+    renderer = canvas.get_renderer()
+    edge = header.transData.transform((0.63, 0))[0]  # where the right-hand labels begin
+    name = next(t for t in header.texts if t.get_text().startswith("A VERY LONG"))
+    assert name.get_window_extent(renderer).x1 <= edge

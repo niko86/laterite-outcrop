@@ -40,7 +40,10 @@ if TYPE_CHECKING:
 A4 = (8.27, 11.69)
 BODY_CM = 20.0  # height of a paged sheet's depth columns, so 1:50 is 10 m a sheet
 MAX_SHEETS = 200
+SHADE = "#eef1f4"  # label cells and column headings
+WATER = "#1b64be"
 _LINE_IN = 0.125  # one line of small text, in inches
+_SLACK = 1.03  # measured widths are padded a little: a clipped letter is worse than a short line
 _PAD_PT = 3.0  # space kept between text and the rule or edge beside it
 
 
@@ -91,24 +94,26 @@ class _Fitter:
     differ threefold in width.
     """
 
-    def __init__(self, fig: Figure) -> None:
-        from matplotlib.backends.backend_agg import FigureCanvasAgg
-
-        self._renderer = FigureCanvasAgg(fig).get_renderer()
-        self._dpi = fig.dpi
+    def __init__(self) -> None:
         self._widths: dict[tuple[str, float, str], float] = {}
 
     def width(self, text: str, size: float, weight: str = "normal") -> float:
-        """Drawn width of one line, in points."""
+        """Drawn width of one line, in points.
+
+        Measured from the font's outlines, not from a rendered bitmap: a raster
+        renderer rounds each glyph to whole pixels, so its answer changes with
+        the resolution the figure is later saved at.
+        """
         from matplotlib.font_manager import FontProperties
+        from matplotlib.textpath import text_to_path
 
         key = (text, size, weight)
         if key not in self._widths:
             prop = FontProperties(size=size, weight=weight)
-            w, _h, _d = self._renderer.get_text_width_height_descent(
+            w, _h, _d = text_to_path.get_text_width_height_descent(
                 text, prop, ismath=False
             )
-            self._widths[key] = w * 72 / self._dpi
+            self._widths[key] = w * _SLACK
         return self._widths[key]
 
     def trim(self, text: str, room: float, size: float, weight: str = "normal") -> str:
@@ -156,89 +161,15 @@ class _Fitter:
         return fitted, fitted != out
 
 
-def _header(
-    fig: Figure,
-    fit: _Fitter,
-    box: tuple[float, float, float, float],
-    proj: Any,
-    loca: Any,
-    hole: str,
-    strap: str = "BOREHOLE LOG",
-) -> None:
-    """The title strip and a four-by-three table of project and hole details."""
-    ax = fig.add_axes(box)
-    ax.set(xlim=(0, 1), ylim=(0, 1))
-    ax.set_xticks([])
-    ax.set_yticks([])
-    for side in ax.spines.values():
-        side.set_linewidth(0.8)
-    width_pt = box[2] * A4[0] * 72
-    title_floor = 0.66
-    ax.plot([0, 1], [title_floor, title_floor], color=INK, lw=0.8)
-    ax.text(0.012, 0.915, strap, fontsize=6.5, color=MUTED, va="center")
-    hole_w = fit.width(hole, 14, "bold")
-    ax.text(
-        0.988,
-        0.83,
-        plain(hole),
-        fontsize=14,
-        weight="bold",
-        color=INK,
-        ha="right",
-        va="center",
-    )
-    full, room = _show(_first(proj, "PROJ_NAME")), width_pt * 0.976 - hole_w - 24
-    # Step the project name down a size or two before cutting it short.
-    size = next((s for s in (10, 9, 8) if fit.width(full, s, "bold") <= room), 8)
-    name = fit.trim(full, room, size, "bold")
-    ax.text(
-        0.012, 0.775, plain(name), fontsize=size, weight="bold", color=INK, va="center"
-    )
-
-    datum = _first(loca, "LOCA_DATM") or _first(loca, "LOCA_ZDTM")
-    level = _show(_first(loca, "LOCA_GL"), "m") + (f" ({datum})" if datum else "")
-    cells = [
-        ("Project no.", _show(_first(proj, "PROJ_ID"))),
-        ("Location", _show(_first(proj, "PROJ_LOC"))),
-        ("Client", _show(_first(proj, "PROJ_CLNT"))),
-        ("Contractor", _show(_first(proj, "PROJ_CONT"))),
-        ("Hole type", _show(_first(loca, "LOCA_TYPE"))),
-        ("Easting", _show(_first(loca, "LOCA_NATE"), "m")),
-        ("Northing", _show(_first(loca, "LOCA_NATN"), "m")),
-        ("Ground level", level),
-        ("Final depth", _show(_first(loca, "LOCA_FDEP"), "m")),
-        ("Started", _show(_first(loca, "LOCA_STAR"))),
-        ("Finished", _show(_first(loca, "LOCA_ENDD"))),
-        ("Purpose", _show(_first(loca, "LOCA_PURP"))),
-    ]
-    row_h = title_floor / 3
-    for k in range(1, 4):
-        ax.plot([k / 4, k / 4], [0, title_floor], color=INK, lw=0.4)
-    for k in range(1, 3):
-        ax.plot([0, 1], [k * row_h, k * row_h], color=INK, lw=0.4)
-    cell_pt = width_pt / 4 - 0.012 * width_pt - 2 * _PAD_PT - 3
-    for i, (label, value) in enumerate(cells):
-        x = (i % 4) / 4 + 0.012
-        top = title_floor - (i // 4) * row_h
-        ax.text(
-            x, top - row_h * 0.30, label.upper(), fontsize=5.2, color=MUTED, va="center"
-        )
-        ax.text(
-            x,
-            top - row_h * 0.70,
-            plain(fit.trim(value, cell_pt, 7.5)),
-            fontsize=7.5,
-            color=INK,
-            va="center",
-        )
-
-
 @dataclass
 class _Hole:
     """One hole, read and counted once, then drawn on one sheet or on several."""
 
     strata: list[tuple[float, float, str, str]]
     samples: list[list[tuple[float, str]]] | None  # per stratum, or None for no column
+    water: (
+        list[tuple[float, float | None]] | None
+    )  # (struck, rose to), or None for no column
     tracks: list[tuple[str, list[tuple[float, float]], tuple[float, float] | None]]
     colours: dict[str, str]
     depth: float
@@ -255,6 +186,7 @@ def _read(
     loca: Any,
     proj: Any,
     samples: Any,
+    water: Any,
     tracks: list[Track] | tuple[Track, ...],
     code: str,
     top: str,
@@ -265,6 +197,7 @@ def _read(
     loca = for_hole(other(geol, "LOCA") if loca is None else loca, hole)
     samples = for_hole(other(geol, "SAMP") if samples is None else samples, hole)
     proj = other(geol, "PROJ") if proj is None else proj
+    water = for_hole(other(geol, "WSTG") if water is None else water, hole)
     geol = for_hole(group(geol, "GEOL", top), hole)
     strata, dropped = _strata(geol, top, base, code, desc)
     if not strata:
@@ -297,6 +230,21 @@ def _read(
             notes.append(
                 f"{len(taken) - len(placed)} sample(s) in no stratum not shown"
             )
+
+    strikes: list[tuple[float, float | None]] | None = None
+    if water is not None:
+        struck = numbers(column(water, "WSTG_DPTH"))
+        rose: list[float | None] = [None] * len(struck)
+        for heading in ("WSTG_ROSE", "WSTG_POST"):  # AGS4, then the AGS3 name
+            try:
+                rose = numbers(column(water, heading))
+                break
+            except Exception:
+                continue
+        strikes = sorted(
+            ((s, r) for s, r in zip(struck, rose, strict=True) if s is not None),
+            key=lambda pair: pair[0],
+        )
 
     outside = 0
     absent: list[str] = []
@@ -336,6 +284,7 @@ def _read(
     return _Hole(
         strata=strata,
         samples=per_stratum,
+        water=strikes,
         tracks=read_tracks,
         colours=slots([c or "Unspecified" for _t, _b, c, _d in strata]),
         depth=depth,
@@ -347,6 +296,76 @@ def _read(
     )
 
 
+def _header(
+    fig: Figure,
+    fit: _Fitter,
+    box: tuple[float, float, float, float],
+    h: _Hole,
+    sheet_text: str,
+) -> None:
+    """A ruled table of project and hole details, title and hole ID on its first row."""
+    ax = fig.add_axes(box, label="header")
+    ax.set(xlim=(0, 1), ylim=(0, 1))
+    ax.set_xticks([])
+    ax.set_yticks([])
+    for side in ax.spines.values():
+        side.set_linewidth(0.9)
+    width_pt = box[2] * A4[0] * 72
+    proj, loca = h.proj, h.loca
+    datum = _first(loca, "LOCA_DATM") or _first(loca, "LOCA_ZDTM")
+    level = _show(_first(loca, "LOCA_GL"), "m") + (f" {datum}" if datum else "")
+    east, north = _first(loca, "LOCA_NATE"), _first(loca, "LOCA_NATN")
+    grid = (
+        "-" if east is None and north is None else f"E {_show(east)}  N {_show(north)}"
+    )
+    start, end = _show(_first(loca, "LOCA_STAR")), _show(_first(loca, "LOCA_ENDD"))
+    dates = start if end in ("-", start) else f"{start} to {end}"
+    rows = [
+        ("Project", _show(_first(proj, "PROJ_NAME")), "Project no.", _show(_first(proj, "PROJ_ID"))),
+        ("Client", _show(_first(proj, "PROJ_CLNT")), "Engineer", _show(_first(proj, "PROJ_ENG"))),
+        ("Method", _show(_first(loca, "LOCA_TYPE")), "Ground level", level),
+        ("Coordinates", grid, "Dates", dates),
+        ("Final depth", _show(_first(loca, "LOCA_FDEP") or h.depth, "m"), "Sheet", sheet_text),
+    ]  # fmt: skip
+    # Column edges: label, value, label, value.
+    c0, c1, c2, c3 = 0.0, 0.125, 0.63, 0.775
+    row_h = 1 / (len(rows) + 1.35)  # the title row is a little taller
+    title_floor = 1 - 1.35 * row_h
+    pad = 0.012
+
+    ax.fill([c2, c3, c3, c2], [0, 0, 1, 1], color=SHADE, lw=0)
+    for edge in (c2, c3):
+        ax.plot([edge, edge], [0, 1], color=INK, lw=0.5)
+    ax.plot([c1, c1], [0, title_floor], color=INK, lw=0.5)
+    for k in range(len(rows)):
+        y = title_floor - k * row_h
+        ax.plot([0, 1], [y, y], color=INK, lw=0.5 if k else 0.9)
+
+    mid = (1 + title_floor) / 2
+    ax.text(
+        pad, mid, "BOREHOLE LOG", fontsize=12, weight="bold", color=INK, va="center"
+    )
+    ax.text(
+        c2 + pad, mid, "Borehole", fontsize=7.5, weight="bold", color=INK, va="center"
+    )
+    name = fit.trim(h.name, (1 - c3 - 2 * pad) * width_pt, 12, "bold")
+    ax.text(
+        c3 + pad, mid, plain(name), fontsize=12, weight="bold", color=INK, va="center"
+    )
+    for k, (label_a, value_a, label_b, value_b) in enumerate(rows):
+        y = title_floor - (k + 0.5) * row_h
+        for x, label, value, room in (
+            (c0, label_a, value_a, c2 - c1),
+            (c2, label_b, value_b, 1 - c3),
+        ):
+            ax.text(
+                x + pad, y, label, fontsize=7, weight="bold", color=INK, va="center"
+            )
+            value = fit.trim(value, (room - 2 * pad) * width_pt, 7.5)
+            x_value = (c1 if x == c0 else c3) + pad
+            ax.text(x_value, y, plain(value), fontsize=7.5, color=INK, va="center")
+
+
 def _sheet(
     h: _Hole,
     window: tuple[float, float],
@@ -354,6 +373,7 @@ def _sheet(
     scale: int | None,
     credit: str | None,
     tile_mm: float,
+    colour: bool,
 ) -> Figure:
     """Draw the part of the hole between ``window``'s two depths on one A4 sheet."""
     from matplotlib.figure import Figure
@@ -363,89 +383,115 @@ def _sheet(
     span = w1 - w0
     paged = scale is not None
     fig = Figure(figsize=A4)
-    fit = _Fitter(fig)
-    left, right, body_top = 0.06, 0.96, 0.80
+    fit = _Fitter()
+    left, right, body_top, band = 0.06, 0.94, 0.795, 0.03
     # A paged body is exactly BODY_CM tall, so that 1:N is true on paper.
-    body_bottom = body_top - BODY_CM / (A4[1] * 2.54) if paged else 0.06
-    strap = "BOREHOLE LOG"
-    if paged:
-        strap += f"  ·  SHEET {sheet[0]} OF {sheet[1]}  ·  SCALE 1:{scale}"
-    _header(fig, fit, (left, 0.845, right - left, 0.115), h.proj, h.loca, h.name, strap)
+    body_bottom = body_top - BODY_CM / (A4[1] * 2.54) if paged else 0.125
+    foot_top, foot_bottom = (
+        body_bottom - 0.022,
+        0.045,
+    )  # room for the tracks' value ticks
+    sheet_text = f"{sheet[0]} of {sheet[1]}" + (f" at 1:{scale}" if paged else "")
+    _header(fig, fit, (left, 0.845, right - left, 0.115), h, sheet_text)
 
-    has_samples = h.samples is not None
-    widths = [0.065, 0.085, 0.085, 0.43] + ([0.085] if has_samples else [])
-    titles = ["Depth\n(m)", "Base\n(level)", "Legend", "Description"]
-    titles += ["Samples"] if has_samples else []
-    widths += [0.25 / max(1, len(h.tracks))] * len(h.tracks)
-    titles += [label for label, _pts, _limits in h.tracks]
-    unit = (right - left) / sum(widths)
-    axes, x = [], left
-    for width, title in zip(widths, titles, strict=True):
-        ax = fig.add_axes((x, body_bottom, width * unit, body_top - body_bottom))
+    has_samples, has_water = h.samples is not None, h.water is not None
+    datum = _first(h.loca, "LOCA_DATM") or _first(h.loca, "LOCA_ZDTM")
+    columns = [("depth", "Depth\n[m]", 0.07), ("legend", "Legend", 0.08)]
+    columns.append(("desc", "Description of strata", 0.40))
+    columns.append(("level", f"Level\n[m{f' {datum}' if datum else ''}]", 0.085))
+    if has_samples:
+        columns.append(("samples", "Samples", 0.085))
+    if has_water:
+        columns.append(("water", "Water", 0.08))
+    columns += [(f"track{n}", label, 0.22 / len(h.tracks)) for n, (label, _p, _l) in enumerate(h.tracks)]  # fmt: skip
+    unit = (right - left) / sum(w for _k, _t, w in columns)
+    axes: dict[str, Any] = {}
+    widths: dict[str, float] = {}
+    x = left
+    for key, title, width in columns:
+        head = fig.add_axes(
+            (x, body_top, width * unit, band), facecolor=SHADE, label=f"head:{key}"
+        )
+        head.set_xticks([])
+        head.set_yticks([])
+        for side in head.spines.values():
+            side.set_linewidth(0.6)
+        head.text(
+            0.5, 0.5, title, ha="center", va="center", fontsize=6.6, color=INK,
+            weight="bold", linespacing=1.05, transform=head.transAxes,
+        )  # fmt: skip
+        # Labelled, so a caller can find a column: fig.axes by get_label().
+        ax = fig.add_axes(
+            (x, body_bottom, width * unit, body_top - body_bottom), label=key
+        )
         ax.set(xlim=(0, 1), ylim=(w1, w0))
         ax.set_xticks([])
         ax.set_yticks([])
         for side in ax.spines.values():
             side.set_linewidth(0.6)
-        ax.annotate(
-            title, (0.5, 1), (0, 4), xycoords="axes fraction", textcoords="offset points",
-            ha="center", va="bottom", fontsize=6.8, color=INK, weight="bold",
-        )  # fmt: skip
-        axes.append(ax)
+        axes[key] = ax
+        widths[key] = width * unit * A4[0] * 72  # in points
         x += width * unit
-    ax_depth, ax_base, ax_legend, ax_desc = axes[:4]
-    ax_samp = axes[4] if has_samples else None
-    track_axes = axes[5 if has_samples else 4 :]
+    ax_depth, ax_legend, ax_desc, ax_level = (axes[k] for k in ("depth", "legend", "desc", "level"))  # fmt: skip
+    ax_samp = axes.get("samples")
+    track_axes = [axes[f"track{n}"] for n in range(len(h.tracks))]
+    ruled = [ax_desc, ax_level, *([ax_samp] if ax_samp else [])]
 
     body_in = (body_top - body_bottom) * A4[1]
     per_m = body_in / span  # inches of page per metre of hole
 
-    step = nice_step(span, 14)
-    mark = (math.floor(w0 / step + 1e-9) + 1) * step
     end = min(w1, h.depth)  # the scale stops where the hole does
-    while mark < end - 1e-9:
-        ax_depth.plot([0.82, 1], [mark, mark], color=INK, lw=0.6)
-        ax_depth.text(
-            0.72, mark, f"{mark:g}", ha="right", va="center", fontsize=6.8, color=INK
-        )
-        mark += step
+    step = nice_step(span, 14)
+    for minor in (True, False):
+        gap = step / 2 if minor else step
+        mark = (math.floor(w0 / gap + 1e-9) + 1) * gap
+        while mark < end - 1e-9:
+            ax_depth.plot([0.9 if minor else 0.78, 1], [mark, mark], color=INK, lw=0.5)
+            if not minor:
+                ax_depth.text(0.7, mark, f"{mark:g}", ha="right", va="center", fontsize=6.8, color=INK)  # fmt: skip
+            mark += gap
     if paged:  # a continuation sheet has to say where it starts and stops
         for at, va, dy in ((w0, "top", -_PAD_PT), (w1, "bottom", _PAD_PT)):
             if at > h.depth:
                 continue
             ax_depth.annotate(
-                f"{at:g}", (0.72, at), (0, dy), textcoords="offset points",
+                f"{at:g}", (0.7, at), (0, dy), textcoords="offset points",
                 ha="right", va=va, fontsize=6.8, color=INK, weight="bold",
             )  # fmt: skip
 
-    desc_pt = widths[3] * unit * A4[0] * 72 - 2 * _PAD_PT - 2
-    samp_pt = widths[4] * unit * A4[0] * 72 - 2 * _PAD_PT if has_samples else 0.0
+    desc_pt = widths["desc"] - 2 * _PAD_PT - 2
+    samp_pt = widths.get("samples", 0.0) - 2 * _PAD_PT
     hatched, shortened, unlabelled, undescribed, unlisted = [], 0, 0, 0, 0
+    overleaf = False
     for n, (t, b, c, d) in enumerate(h.strata):
         top, bottom = max(t, w0), min(b, w1)
         if bottom <= top:
             continue
         carried, ends = t < w0, b <= w1 + 1e-9
+        overleaf = overleaf or not ends
         thick_in = (bottom - top) * per_m
         if ends:
-            for ax in (ax_base, ax_desc, *([ax_samp] if ax_samp else [])):
+            for ax in ruled:
                 ax.plot([0, 1], [b, b], color=INK, lw=0.5)
             for ax in track_axes:
                 # axhline spans the column whatever value range the readings set.
                 ax.axhline(b, color=INK, lw=0.5, zorder=1)
-            label = f"{b:.2f}" if h.level0 is None else f"{b:.2f}\n({h.level0 - b:.2f})"
+            label = (
+                f"({b:.2f})" if h.level0 is None else f"{h.level0 - b:.2f}\n({b:.2f})"
+            )
             if thick_in >= _LINE_IN * (label.count("\n") + 1) + 0.06:
-                ax_base.annotate(
+                ax_level.annotate(
                     label, (0.5, b), (0, _PAD_PT), textcoords="offset points",
                     ha="center", va="bottom", fontsize=6.3, color=INK, linespacing=1.1,
                 )  # fmt: skip
             else:
                 unlabelled += 1
+        tint = h.colours[c or "Unspecified"] if colour else "white"
         (bar,) = ax_legend.bar(
-            0.5, bottom - top, bottom=top, width=1.0,
-            color=h.colours[c or "Unspecified"], alpha=0.4, edgecolor=INK, linewidth=0.5,
+            0.5, bottom - top, bottom=top, width=1.0, color=tint,
+            alpha=0.4 if colour else 1.0, edgecolor=INK, linewidth=0.5,
         )  # fmt: skip
-        soil = _patterns.primary_soil(d)
+        soil = _patterns.primary_soil(d, c)
         if soil:
             hatched.append((soil, top, bottom, bar))
 
@@ -470,10 +516,12 @@ def _sheet(
             )  # fmt: skip
 
         room = int((thick_in - 0.07) / _LINE_IN)
-        name = f"{c} (continued)" if carried and c else "(continued)" if carried else c
-        label = f"{name}: {d}" if name and d else name or d
+        label = (d or c) if not carried else f"(continued) {d or c}".strip()
+        if colour and c and d:
+            label = f"{c}: {label}"
         if room < 1:
-            undescribed += bool(label)
+            # A sliver that carries on overleaf is described there, so it is not lost.
+            undescribed += bool(label) and ends
             continue
         lines, cut = fit.wrap(label, desc_pt, 6.6, room)
         shortened += cut
@@ -484,7 +532,7 @@ def _sheet(
         )  # fmt: skip
 
     if paged and w0 < h.depth <= w1 + 1e-9:
-        for ax in axes:
+        for ax in axes.values():
             ax.axhline(h.depth, color=INK, lw=1.3, zorder=4)
         if (w1 - h.depth) * per_m >= _LINE_IN + 0.08:
             ax_desc.annotate(
@@ -492,6 +540,22 @@ def _sheet(
                 xycoords=("axes fraction", "data"), textcoords="offset points", ha="left",
                 va="top", fontsize=6.6, color=INK, weight="bold",
             )  # fmt: skip
+
+    if has_water and h.water is not None:
+        ax_water = axes["water"]
+        for struck, rose in h.water:
+            for at, filled, word in (
+                (struck, False, "struck"),
+                (rose, True, "rose to"),
+            ):
+                if at is None or not w0 <= at <= w1:
+                    continue
+                ax_water.plot(
+                    [0.22], [at], marker="v", ms=5.5, mec=WATER, mew=0.9,
+                    mfc=WATER if filled else "white", ls="none", zorder=3, clip_on=False,
+                )  # fmt: skip
+                note = fit.trim(f"{word} {at:.2f}", widths["water"] * 0.62, 5.6)
+                ax_water.text(0.36, at, note, fontsize=5.6, color=WATER, va="center")
 
     for n, (ax, (_label, pts, limits)) in enumerate(
         zip(track_axes, h.tracks, strict=True)
@@ -506,20 +570,21 @@ def _sheet(
             color=SERIES[n % len(SERIES)], mec="white", mew=0.5,
         )  # fmt: skip
         ax.xaxis.set_major_locator(MaxNLocator(3, prune="both"))
-        ax.tick_params(axis="x", labelsize=6, length=2, pad=1)
+        ax.tick_params(axis="x", labelsize=5.8, length=2, pad=1)
         ax.grid(axis="x", color=GRID, lw=0.5)
         ax.set_axisbelow(True)
 
-    if paged:
-        notes = [f"{w0:g} m to {min(w1, h.depth):g} m of {h.depth:g} m"]
-    else:
-        notes = [
-            f"{len(h.strata)} strata to {h.depth:g} m",
-            f"1 cm : {span / (body_in * 2.54):.2g} m",
-        ]
+    notes: list[str] = []
+    if h.water:
+        notes.append(
+            f"Groundwater first struck at {min(s for s, _r in h.water):.2f} m."
+        )
+    counts = [f"{len(h.strata)} strata"]
     if h.samples is not None:
-        total = sum(len(s) for s in h.samples)
-        notes.append(f"{total} samples, by type per stratum")
+        counts.append(f"{sum(len(s) for s in h.samples)} samples, by type per stratum")
+    if not paged:
+        counts.append(f"1 cm : {span / (body_in * 2.54):.2g} m")
+    notes.append(" · ".join(counts))
     if unlisted:
         notes.append(f"{unlisted} sample(s) not listed for want of room")
     if shortened:
@@ -529,21 +594,31 @@ def _sheet(
     if unlabelled:
         notes.append(f"{unlabelled} base depth(s) not printed")
     notes += h.notes
-    width_pt = (right - left) * A4[0] * 72
-    key = "Legend colour: " + ", ".join(h.colours) + ". Pattern: principal soil."
-    credit_w = fit.width(credit, 6.3) + 12 if credit else 0
-    foot = body_bottom - 0.022
-    lines, _cut = fit.wrap(" · ".join(notes), width_pt, 6.3, 2)
-    lines.append(fit.trim(key, width_pt - credit_w, 6.3))
+    if colour:
+        notes.append("Legend colour: " + ", ".join(h.colours))
+
+    foot = fig.add_axes(
+        (left, foot_bottom, right - left, foot_top - foot_bottom), label="footer"
+    )
+    foot.set(xlim=(0, 1), ylim=(0, 1))
+    foot.set_xticks([])
+    foot.set_yticks([])
+    for side in foot.spines.values():
+        side.set_linewidth(0.9)
+    width_pt = (right - left) * A4[0] * 72 - 4 * _PAD_PT
+    foot_in = (foot_top - foot_bottom) * A4[1]
+    line_frac = 0.125 / foot_in
+    room = max(1, int((foot_in - 0.12) / 0.125) - 1)
+    lines, _cut = fit.wrap("  ·  ".join(notes), width_pt, 6.3, room)
     for row, line in enumerate(lines):
-        fig.text(
-            left, foot - 0.014 * row, plain(line), fontsize=6.3, color=MUTED, va="top"
-        )
+        foot.text(0.008, 1 - (row + 0.75) * line_frac, plain(line), fontsize=6.3, color=INK, va="center")  # fmt: skip
+    where = f"Depth {w0:g} to {min(w1, h.depth):g} m of {h.depth:g} m  ·  Sheet {sheet[0]} of {sheet[1]}"
+    if paged and overleaf:
+        where += "  ·  continued overleaf"
+    credit_w = fit.width(credit, 6.3) + 12 if credit else 0
+    foot.text(0.008, 0.6 * line_frac, fit.trim(where, width_pt - credit_w, 6.3), fontsize=6.3, color=MUTED, va="center")  # fmt: skip
     if credit:
-        fig.text(
-            right, foot - 0.014 * (len(lines) - 1), plain(credit),
-            fontsize=6.3, color=MUTED, va="top", ha="right",
-        )  # fmt: skip
+        foot.text(0.992, 0.6 * line_frac, plain(credit), fontsize=6.3, color=MUTED, va="center", ha="right")  # fmt: skip
 
     if hatched:
         from matplotlib.backends.backend_agg import FigureCanvasAgg
@@ -562,10 +637,12 @@ def _sheet(
 _DOC = """
     ``geol`` is the ``GEOL`` group, or the ``{group: frame}`` dict from
     laterite's ``.frames()``, which then also supplies ``LOCA``, ``SAMP`` and
-    ``PROJ`` where it has them. ``loca``, ``proj`` and ``samples`` pass those
-    groups directly; any left out simply stays blank. Data holding several
+    ``PROJ`` where it has them, and ``WSTG`` for a water column. ``loca``,
+    ``proj``, ``samples`` and ``water`` pass those groups directly; any left
+    out simply stays blank or drops its column. Data holding several
     holes needs ``hole`` to say which one to draw.
-    ``tracks`` adds a column per test result. Text is fitted to its cell by its
+    ``tracks`` adds a column per test result. The legend is hatched by each
+    stratum's principal soil or rock; ``colour=True`` also tints it by ``code``. Text is fitted to its cell by its
     drawn width. Whatever does not fit or cannot be drawn is counted in the
     footer: strata without usable depths, descriptions cut short or left off
     a stratum too thin for a line, base depths and sample counts left off for
@@ -580,6 +657,7 @@ def borehole_log(
     loca: Any = None,
     proj: Any = None,
     samples: Any = None,
+    water: Any = None,
     tracks: list[Track] | tuple[Track, ...] = (),
     code: str = "GEOL_LEG",
     top: str = "GEOL_TOP",
@@ -587,13 +665,14 @@ def borehole_log(
     desc: str = "GEOL_DESC",
     credit: str | None = None,
     tile_mm: float = 2.5,
+    colour: bool = False,
 ) -> Figure:
     """Draw one borehole on a single A4 sheet, at whatever scale fits it.
 
     For a hole too deep to read on one sheet, use ``borehole_log_pages``.
     """
-    h = _read(geol, hole, loca, proj, samples, tracks, code, top, base, desc)
-    return _sheet(h, (0.0, h.depth), (1, 1), None, credit, tile_mm)
+    h = _read(geol, hole, loca, proj, samples, water, tracks, code, top, base, desc)
+    return _sheet(h, (0.0, h.depth), (1, 1), None, credit, tile_mm, colour)
 
 
 def borehole_log_pages(
@@ -604,6 +683,7 @@ def borehole_log_pages(
     loca: Any = None,
     proj: Any = None,
     samples: Any = None,
+    water: Any = None,
     tracks: list[Track] | tuple[Track, ...] = (),
     code: str = "GEOL_LEG",
     top: str = "GEOL_TOP",
@@ -611,6 +691,7 @@ def borehole_log_pages(
     desc: str = "GEOL_DESC",
     credit: str | None = None,
     tile_mm: float = 2.5,
+    colour: bool = False,
 ) -> list[Figure]:
     """Draw one borehole at 1:``scale`` over as many A4 sheets as it needs.
 
@@ -621,7 +702,7 @@ def borehole_log_pages(
     """
     if scale <= 0:
         raise ValueError("scale is the N of 1:N and must be positive")
-    h = _read(geol, hole, loca, proj, samples, tracks, code, top, base, desc)
+    h = _read(geol, hole, loca, proj, samples, water, tracks, code, top, base, desc)
     per_sheet = BODY_CM * scale / 100  # metres of hole on one sheet
     count = max(1, math.ceil(h.depth / per_sheet - 1e-9))
     if count > MAX_SHEETS:
@@ -637,6 +718,7 @@ def borehole_log_pages(
             scale,
             credit,
             tile_mm,
+            colour,
         )
         for i in range(count)
     ]

@@ -77,7 +77,7 @@ def strip_log(
             edgecolor="white",
             linewidth=1.5,
         )
-        soil = _patterns.primary_soil(d) if patterns else None
+        soil = _patterns.primary_soil(d, c) if patterns else None
         if soil:
             hatched.append((soil, t, b, bar))
         if d:

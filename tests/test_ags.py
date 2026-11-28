@@ -81,7 +81,8 @@ def test_a_log_from_a_file_and_a_hole_id(site):
     drawn = texts(fig)
     assert "Harbour Road" in drawn and "BH1" in drawn and "12.50 m" in drawn
     assert "Soft brown CLAY" in drawn and "Loose GRAVEL" not in drawn
-    assert np.size(fig.axes[-1].lines[-1].get_xdata()) == 2
+    track = next(ax for ax in fig.axes if ax.get_label() == "track0")
+    assert np.size(track.lines[-1].get_xdata()) == 2
 
 
 def test_a_track_whose_group_the_hole_lacks_is_reported(site):

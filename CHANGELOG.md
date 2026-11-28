@@ -21,3 +21,6 @@ First release.
   file and a hole ID. A `Track` may name its group by code.
 - `borehole_log_pages` and `save_pages`: a log at 1:N over as many A4 sheets as
   the hole needs, with sheet numbers, continued strata and an end-of-hole rule.
+- The log has a ruled header and footer, shaded column headings, a water
+  column, and patterns for fifteen soils and rocks, chosen from the description
+  or from an AGS legend code.

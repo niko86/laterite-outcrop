@@ -101,11 +101,15 @@ tables from `laterite.compat`, and a plain dict of lists.
 
 ## Gallery
 
-`borehole_log` draws a one-page log: project and hole details from `PROJ` and
-`LOCA`, then depth, level, a hatched legend, the descriptions, samples and any
-test results you add as columns.
+`borehole_log` draws a log sheet: a ruled header of project and hole details
+from `PROJ` and `LOCA`, then depth, a hatched legend, the descriptions, levels,
+samples, groundwater strikes from `WSTG`, and any test results you add as
+columns. The legend is hatched by each stratum's principal soil or rock;
+`colour=True` also tints it by legend code.
 
-![Borehole log](https://raw.githubusercontent.com/niko86/laterite-outcrop/main/docs/borehole_log.png)
+| The whole hole on one sheet | Sheet 2 of 4 at 1:100 |
+|---|---|
+| ![Borehole log](https://raw.githubusercontent.com/niko86/laterite-outcrop/main/docs/borehole_log.png) | ![Sheet 2 of a paged log](https://raw.githubusercontent.com/niko86/laterite-outcrop/main/docs/borehole_log_sheet2.png) |
 
 | `plasticity_chart` | `strip_log` |
 |---|---|
@@ -138,8 +142,10 @@ the test columns' value scales carry on unbroken from sheet to sheet.
 ## What this is not
 
 A drawing-office log. A description too long for its stratum is cut short and
-counted, not carried over to a continuation sheet, and the patterns cover the
-four basic soils only.
+counted, not carried over to a continuation sheet. The legend has patterns for
+made ground, topsoil, concrete, clay, silt, sand, gravel, cobbles, boulders,
+peat, chalk, limestone, mudstone, siltstone and sandstone, chosen by the
+principal constituent alone: a "sandy CLAY" is hatched as clay.
 
 ## Related
 

@@ -29,7 +29,14 @@ import polars as pl
 from laterite_quarry import cli as quarry
 from laterite_quarry import store
 
-from outcrop import Track, borehole_log, plasticity_chart, strip_log
+from outcrop import (
+    Track,
+    borehole_log,
+    borehole_log_pages,
+    plasticity_chart,
+    save_pages,
+    strip_log,
+)
 
 out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path()
 out.mkdir(parents=True, exist_ok=True)
@@ -58,14 +65,16 @@ ax.figure.text(0.99, 0.01, credit, ha="right", fontsize=7, color="#6b6b6b")
 ax.figure.savefig(out / "striplog.png", dpi=200)
 plt.close(ax.figure)
 
-fig = borehole_log(
-    frames,
-    proj=ags["PROJ"],
-    code="GEOL_STAT",
-    tracks=[
-        Track(frames["LDEN"], "SPEC_DPTH", "LDEN_BDEN", "Unit weight\n(kN/m³)"),
-        Track(frames["TRIT"], "SPEC_DPTH", "TRIT_CU", "UU triaxial\n$c_u$ (kPa)"),
-    ],
-    credit=credit,
-)
+tracks = [
+    Track("LDEN", "SPEC_DPTH", "LDEN_BDEN", "Unit weight\n[kN/m³]"),
+    Track("TRIT", "SPEC_DPTH", "TRIT_CU", "UU $c_u$\n[kPa]"),
+]
+fig = borehole_log(frames, proj=ags["PROJ"], tracks=tracks, credit=credit)
 fig.savefig(out / "borehole_log.png", dpi=200)
+
+# The same hole at a true 1:100, over as many sheets as it needs.
+sheets = borehole_log_pages(
+    frames, proj=ags["PROJ"], scale=100, tracks=tracks, credit=credit
+)
+save_pages(sheets, out / "borehole_log.pdf")
+sheets[1].savefig(out / "borehole_log_sheet2.png", dpi=200)
