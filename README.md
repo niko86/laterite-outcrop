@@ -18,7 +18,11 @@ default to the AGS4 heading names, and return the matplotlib axes so you can
 keep styling. Numbers typed as text are read as numbers; rows that cannot be
 plotted are left out and counted under the plot.
 
-**Status: early scaffold.** Not published to PyPI yet, so install from GitHub.
+**Status: early release.** The API may still change between 0.x versions.
+
+```bash
+pip install laterite-outcrop
+```
 
 ## Try it with uv
 
@@ -35,14 +39,13 @@ environment for it. It writes `borehole_log.png`, `striplog.png` and
 Add it to a uv project:
 
 ```bash
-uv add "laterite-outcrop @ git+https://github.com/niko86/laterite-outcrop"
-uv add laterite          # to read AGS4 files
+uv add laterite-outcrop laterite   # laterite reads the AGS4 files
 ```
 
 Or use it for one command without a project:
 
 ```bash
-uv run --with laterite --with "laterite-outcrop @ git+https://github.com/niko86/laterite-outcrop" python my_plot.py
+uv run --with laterite --with laterite-outcrop python my_plot.py
 ```
 
 ## Use
@@ -103,5 +106,9 @@ uv sync
 uv run ruff check . && uv run ruff format --check . && uv run ty check && uv run pytest -q
 uv run examples/hkz3.py docs   # redraw the gallery
 ```
+
+To release: bump `version` in `pyproject.toml`, date the changelog entry,
+merge to `main`, then run the **Release** workflow from the Actions tab. It
+publishes to PyPI and then tags the commit.
 
 MIT licensed.

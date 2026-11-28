@@ -2,8 +2,8 @@
 # requires-python = ">=3.12"
 # dependencies = [
 #     "laterite>=0.17.1",
-#     "laterite-outcrop @ git+https://github.com/niko86/laterite-outcrop",
-#     "laterite-quarry[rvo] @ git+https://github.com/niko86/laterite-quarry",
+#     "laterite-outcrop>=0.1.0",
+#     "laterite-quarry[rvo]>=0.1.0",
 # ]
 # ///
 """Draw a borehole log, a strip log and a plasticity chart from public data.
