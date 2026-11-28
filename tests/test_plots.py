@@ -77,6 +77,7 @@ def test_borehole_log_fills_its_header_and_counts_what_it_drops():
         geol, loca=loca, proj=proj, samples={"SAMP_TOP": [1.0, 3.0]}, tracks=[track]
     )
     assert len(fig.axes) == 7  # header, five fixed columns, one track
+    assert len(fig.axes[6].lines) == 3  # two stratum rules and the readings
     samples_text = " ".join(a.get_text() for a in fig.axes[5].texts)
     assert "1 × sample" in samples_text
     header = " ".join(t.get_text() for t in fig.axes[0].texts)

@@ -271,6 +271,9 @@ def borehole_log(
     for t, b, c, d in strata:
         for ax in (ax_base, ax_desc):
             ax.plot([0, 1], [b, b], color=INK, lw=0.5)
+        for ax in track_axes:
+            # axhline spans the column whatever value range the readings set.
+            ax.axhline(b, color=INK, lw=0.5, zorder=1)
         thick_in = (b - t) * per_m
         label = f"{b:.2f}" if level0 is None else f"{b:.2f}\n({level0 - b:.2f})"
         if thick_in >= _LINE_IN * (label.count("\n") + 1) + 0.06:
