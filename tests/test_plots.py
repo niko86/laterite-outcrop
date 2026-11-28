@@ -98,3 +98,150 @@ def test_log_text_is_fitted_to_its_cell_by_drawn_width():
     assert trimmed.endswith("…") and fit.width(trimmed, 8) <= 60
     lines, cut = fit.wrap("one two three four five six seven", 50, 8, 2)
     assert len(lines) == 2 and cut and all(fit.width(x, 8) <= 50 for x in lines)
+
+
+NAN = float("nan")
+GEOL = {
+    "GEOL_TOP": [0, 2],
+    "GEOL_BASE": [2, 9],
+    "GEOL_LEG": ["A", "B"],
+    "GEOL_DESC": ["Soft CLAY", "SAND"],
+}
+
+
+def legend_labels(ax):
+    legend = ax.get_legend()
+    assert legend is not None
+    return [t.get_text() for t in legend.get_texts()]
+
+
+def all_text(fig):
+    return " | ".join(t.get_text() for ax in fig.axes for t in ax.texts) + " | ".join(
+        t.get_text() for t in fig.texts
+    )
+
+
+def test_nan_is_a_missing_value_not_a_reading():
+    frame = {"LLPL_LL": [40, NAN, 50], "LLPL_PI": [20, 3, NAN], "g": ["a", NAN, NAN]}
+    ax = plasticity_chart(frame, by="g")
+    assert any("1 result(s) plotted; 2 row(s)" in t.get_text() for t in ax.texts)
+
+
+def test_a_group_with_no_name_is_still_plotted_and_listed():
+    frame = {"LLPL_LL": [40, 45], "LLPL_PI": [20, 3], "g": ["_a", None]}
+    ax = plasticity_chart(frame, by="g")
+    assert legend_labels(ax) == ["_a", "Unspecified"]
+
+
+def test_groups_past_the_palette_share_one_legend_entry():
+    frame = {"LLPL_LL": [40] * 11, "LLPL_PI": [20] * 11, "g": list("abcdefghijk")}
+    labels = legend_labels(plasticity_chart(frame, by="g"))
+    assert labels[-1] == "Other (3 groups)" and len(labels) == 9
+
+
+def test_results_beyond_the_chart_are_counted():
+    ax = plasticity_chart({"LLPL_LL": [40, 150], "LLPL_PI": [20, 90]})
+    assert any("1 beyond the chart" in t.get_text() for t in ax.texts)
+
+
+def test_missing_values_never_print_as_nan():
+    geol = {**GEOL, "GEOL_LEG": [NAN, "B"], "GEOL_DESC": [NAN, "SAND"]}
+    loca = {"LOCA_GL": [NAN], "LOCA_ENDD": [NAN], "LOCA_FDEP": [NAN]}
+    samples = {"SAMP_TOP": [1.0, NAN], "SAMP_TYPE": [NAN, "U"]}
+    track = Track({"D": [1, 2, 3], "V": [NAN, 10, "inf"]}, "D", "V", "v")
+    fig = borehole_log(geol, loca=loca, samples=samples, tracks=[track])
+    assert "nan" not in all_text(fig).lower()
+    assert "nan" not in " ".join(t.get_text() for t in strip_log(geol).texts).lower()
+
+
+def test_strata_with_tied_depths_and_missing_text_still_sort():
+    geol = {
+        "GEOL_TOP": [0, 0],
+        "GEOL_BASE": [2, 2],
+        "GEOL_LEG": ["A", None],
+        "GEOL_DESC": ["x", None],
+    }
+    assert borehole_log(geol).axes and strip_log(geol).patches
+
+
+@pytest.mark.parametrize("depth", [0.3, 701, 5000])
+def test_any_depth_gets_a_scale(depth):
+    geol = {
+        "GEOL_TOP": [0],
+        "GEOL_BASE": [depth],
+        "GEOL_LEG": ["A"],
+        "GEOL_DESC": ["CLAY"],
+    }
+    fig = borehole_log(geol)
+    assert 3 <= len(fig.axes[1].texts) <= 14
+
+
+def test_a_dollar_sign_in_data_is_drawn_as_text():
+    geol = {**GEOL, "GEOL_DESC": ["CLAY cost $5 x_{ and $", "SAND"]}
+    fig = borehole_log(geol, proj={"PROJ_NAME": ["Site $1"]}, credit="$")
+    fig.canvas.draw()
+    strip_log(geol).figure.canvas.draw()
+
+
+def test_a_long_description_is_fitted_quickly():
+    import time
+
+    geol = {
+        "GEOL_TOP": [0, 1],
+        "GEOL_BASE": [1, 30],
+        "GEOL_LEG": ["A", "B"],
+        "GEOL_DESC": ["word " * 400, "W" * 400],
+    }
+    start = time.perf_counter()
+    fig = borehole_log(geol)
+    assert time.perf_counter() - start < 3
+    assert "description(s) shortened" in all_text(fig)
+
+
+def test_overlapping_strata_count_a_sample_once():
+    geol = {
+        "GEOL_TOP": [0, 0],
+        "GEOL_BASE": [5, 5.5],
+        "GEOL_LEG": ["A", "B"],
+        "GEOL_DESC": ["CLAY", "SAND"],
+    }
+    fig = borehole_log(geol, samples={"SAMP_TOP": [1, 2, 99]})
+    text = all_text(fig)
+    assert "3 samples" in text and "1 sample(s) not shown" in text
+
+
+def test_a_stratum_too_thin_for_a_line_is_counted_not_overprinted():
+    n = 150
+    geol = {
+        "GEOL_TOP": [i / 10 for i in range(n)],
+        "GEOL_BASE": [(i + 1) / 10 for i in range(n)],
+        "GEOL_LEG": ["A"] * n,
+        "GEOL_DESC": ["CLAY"] * n,
+    }
+    assert "150 description(s) not printed" in all_text(borehole_log(geol))
+
+
+def test_readings_outside_the_hole_are_counted():
+    track = Track({"D": [1, 50], "V": [5, 6]}, "D", "V", "v")
+    assert "1 reading(s) outside" in all_text(borehole_log(GEOL, tracks=[track]))
+
+
+def test_every_track_is_drawn_however_many_there_are():
+    tracks = [Track({"D": [1], "V": [5]}, "D", "V", f"t{i}") for i in range(10)]
+    fig = borehole_log(GEOL, tracks=tracks)
+    assert all(len(ax.lines) == 3 for ax in fig.axes[5:])
+
+
+def test_strip_log_counts_samples_outside_the_log():
+    ax = strip_log(GEOL, samples={"SAMP_TOP": [1, 50]})
+    assert any("1 sample(s) outside" in t.get_text() for t in ax.texts)
+
+
+def test_a_word_wider_than_its_room_is_trimmed_on_every_line():
+    from matplotlib.figure import Figure
+
+    from outcrop.log import _Fitter
+
+    fit = _Fitter(Figure())
+    lines, cut = fit.wrap("W" * 80 + " tail end", 100, 8, 3)
+    assert cut and all(fit.width(x, 8) <= 100 for x in lines)

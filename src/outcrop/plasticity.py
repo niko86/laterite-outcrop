@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from ._frames import GRID, INK, MUTED, column, numbers, slots
+from ._frames import GRID, INK, MUTED, OTHER, column, numbers, plain, slots, text
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
@@ -60,22 +60,28 @@ def plasticity_chart(
     """Plot liquid limit against plasticity index on a BS 5930 plasticity chart.
 
     ``frame`` is anything with columns: a polars or pandas frame, or a dict of
-    lists. ``by`` names a column to colour the points by. Rows missing either
-    value are left out, and the count of those is shown under the chart.
+    lists. ``by`` names a column to colour the points by; past eight groups
+    the rest share one "Other" entry. Rows missing either value are left out,
+    and results beyond the chart's range cannot be seen; both are counted
+    under the chart.
     """
     import matplotlib.pyplot as plt
+    from matplotlib.lines import Line2D
 
     if ax is None:
         _, ax = plt.subplots(figsize=(8, 5.2), layout="constrained")
 
     xs, ys = numbers(column(frame, ll)), numbers(column(frame, pi))
-    groups = column(frame, by) if by else [None] * len(xs)
+    groups = (
+        [text(g) or "Unspecified" for g in column(frame, by)] if by else [""] * len(xs)
+    )
     rows = [
         (x, y, g)
         for x, y, g in zip(xs, ys, groups, strict=True)
         if x is not None and y is not None
     ]
     dropped = len(xs) - len(rows)
+    outside = sum(not (0 <= x <= X_MAX and 0 <= y <= Y_MAX) for x, y, _g in rows)
 
     lower = 0.0
     for i, (bound, _zone, name) in enumerate(ZONES):
@@ -122,17 +128,32 @@ def plasticity_chart(
     for key, colour in colours.items():
         pts = [(x, y) for x, y, g in rows if g == key]
         ax.scatter(
-            *zip(*pts, strict=True),
+            [x for x, _y in pts],
+            [y for _x, y in pts],
             s=38,
             color=colour,
             edgecolor="white",
             linewidth=1.0,
             zorder=3,
-            label=None if key is None else str(key),
         )
     if by and colours:
+        # Built by hand: matplotlib drops a label that starts with an underscore.
+        named = [(k, c) for k, c in colours.items() if c != OTHER]
+        extra = len(colours) - len(named)
+        if extra:
+            named.append((f"Other ({extra} groups)", OTHER))
+        handles = [
+            Line2D([], [], ls="none", marker="o", ms=6, color=c, mec="white")
+            for _k, c in named
+        ]
         ax.legend(
-            title=by, frameon=False, loc="upper left", fontsize=9, title_fontsize=9
+            handles,
+            [plain(k) for k, _c in named],
+            title=plain(by),
+            frameon=False,
+            loc="upper left",
+            fontsize=9,
+            title_fontsize=9,
         )
 
     ax.set(
@@ -148,6 +169,8 @@ def plasticity_chart(
     if title:
         ax.set_title(title, loc="left", fontsize=11, color=INK, pad=20)
     note = f"{len(rows)} result(s) plotted"
+    if outside:
+        note += f", {outside} beyond the chart's range"
     if dropped:
         note += f"; {dropped} row(s) without both values left out"
     ax.annotate(

@@ -10,7 +10,8 @@ import textwrap
 from typing import TYPE_CHECKING, Any
 
 from . import patterns as _patterns
-from ._frames import INK, MUTED, column, numbers, slots
+from ._frames import INK, MUTED, column, numbers, plain, slots
+from ._frames import strata as _strata
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
@@ -45,15 +46,7 @@ def strip_log(
     import matplotlib.pyplot as plt
     from matplotlib.patches import Patch
 
-    tops, bases = numbers(column(geol, top)), numbers(column(geol, base))
-    codes = column(geol, code)
-    descs = column(geol, desc) if desc else [None] * len(tops)
-    strata = sorted(
-        (t, b, c, d)
-        for t, b, c, d in zip(tops, bases, codes, descs, strict=True)
-        if t is not None and b is not None and b > t
-    )
-    dropped = len(tops) - len(strata)
+    strata, dropped = _strata(geol, top, base, code, desc)
     if not strata:
         raise ValueError("no strata with both a top and a base depth")
     depth = max(b for _t, b, _c, _d in strata)
@@ -63,7 +56,7 @@ def strip_log(
             figsize=(8, max(4.0, min(11.0, depth * 0.16 + 2))), layout="constrained"
         )
 
-    colours = slots([c for _t, _b, c, _d in strata])
+    colours = slots([c or "Unspecified" for _t, _b, c, _d in strata])
     alpha = 0.45 if patterns else 1.0
     hatched = []
     for t, b, c, d in strata:
@@ -72,7 +65,7 @@ def strip_log(
             b - t,
             bottom=t,
             width=1.0,
-            color=colours[c],
+            color=colours[c or "Unspecified"],
             alpha=alpha,
             edgecolor="white",
             linewidth=1.5,
@@ -82,12 +75,12 @@ def strip_log(
             hatched.append((soil, t, b, bar))
         if d:
             room = max(1, min(3, int((b - t) / (depth * 0.03))))
-            text = textwrap.shorten(str(d), width=wrap * room, placeholder="…")
+            text = textwrap.shorten(d, width=wrap * room, placeholder="…")
             lines = textwrap.wrap(text, wrap)
             ax.text(
                 1.35,
                 t + (b - t) * 0.08,
-                "\n".join(lines),
+                plain("\n".join(lines)),
                 va="top",
                 ha="left",
                 fontsize=8,
@@ -96,7 +89,9 @@ def strip_log(
         ax.plot([1.0, 1.3], [t, t], color=MUTED, lw=0.6)
 
     if samples is not None:
-        marks = [s for s in numbers(column(samples, sample_top)) if s is not None]
+        taken = [s for s in numbers(column(samples, sample_top)) if s is not None]
+        marks = [s for s in taken if 0 <= s <= depth]
+        beyond = len(taken) - len(marks)
         ax.scatter(
             [1.15] * len(marks),
             marks,
@@ -107,19 +102,19 @@ def strip_log(
             zorder=3,
         )
     else:
-        marks = []
+        marks, beyond = [], 0
 
     ax.set(xlim=(0, 9), ylim=(depth, 0), ylabel="Depth (m)")
     ax.set_xticks([])
     for side in ("top", "right", "bottom"):
         ax.spines[side].set_visible(False)
     handles = [
-        Patch(facecolor=col, alpha=alpha, label=str(key))
+        Patch(facecolor=col, alpha=alpha, label=plain(key))
         for key, col in colours.items()
     ]
     ax.legend(
         handles=handles,
-        title=code,
+        title=plain(code),
         frameon=False,
         loc="lower right",
         fontsize=8,
@@ -130,6 +125,8 @@ def strip_log(
     note = f"{len(strata)} strata to {depth:g} m"
     if marks:
         note += f"; {len(marks)} sample(s) marked"
+    if beyond:
+        note += f"; {beyond} sample(s) outside the logged depth not shown"
     if dropped:
         note += f"; {dropped} stratum row(s) without usable depths left out"
     ax.annotate(

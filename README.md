@@ -14,8 +14,10 @@ Matplotlib plots for AGS4 geotechnical data.
   GRAVEL are hatched with that soil's pattern.
 
 All take any frame with named columns (polars, pandas, or a dict of lists),
-default to the AGS4 heading names, and return the matplotlib axes so you can
-keep styling. Numbers typed as text are read as numbers; rows that cannot be
+default to the AGS4 heading names, and return what they drew so you can keep
+styling: the axes from `plasticity_chart` and `strip_log`, the figure from
+`borehole_log`. A missing value (None, an empty string, or pandas' NaN) is
+never drawn as a value. Numbers typed as text are read as numbers; rows that cannot be
 plotted are left out and counted under the plot.
 
 **Status: early release.** The API may still change between 0.x versions.
