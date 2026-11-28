@@ -17,3 +17,5 @@ First release.
   text taken from data is never read as maths.
 - Each plot takes one group's frame or the `{group: frame}` dict from
   laterite's `.frames()`; `hole=` picks one borehole out of data holding several.
+- Optional `laterite` extra: `outcrop.ags` draws the same plots from an AGS4
+  file and a hole ID. A `Track` may name its group by code.

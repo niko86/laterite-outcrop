@@ -73,7 +73,28 @@ that laterite's `.frames()` returns, and finds `GEOL`, `LOCA`, `SAMP`, `PROJ`
 or `LLPL` in it. A log is of one hole: if the data holds several, pass
 `hole="BH01"`.
 
-outcrop does not import laterite. It reads named columns from whatever it is
+### Straight from a file
+
+With the optional `laterite` extra, the same plots take a file and a hole ID:
+
+```bash
+uv add "laterite-outcrop[laterite]"     # or: pip install "laterite-outcrop[laterite]"
+```
+
+```python
+from outcrop import Track, ags
+
+ags.borehole_log(
+    "site.ags", "BH01", tracks=[Track("ISPT", "ISPT_TOP", "ISPT_NVAL", "SPT N")]
+).savefig("BH01.pdf")
+ags.strip_log("site.ags", "BH01")
+ags.plasticity_chart("site.ags", by="LOCA_ID")
+```
+
+A `Track` can name its group by code, as above, whenever the log is drawn from
+a file or a dict of groups.
+
+Without the extra, outcrop does not import laterite. It reads named columns from whatever it is
 given, so laterite's polars frames work, as do the pandas frames and pyarrow
 tables from `laterite.compat`, and a plain dict of lists.
 

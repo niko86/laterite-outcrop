@@ -42,7 +42,11 @@ _PAD_PT = 3.0  # space kept between text and the rule or edge beside it
 
 @dataclass(frozen=True)
 class Track:
-    """One test result plotted against depth, e.g. undrained shear strength."""
+    """One test result plotted against depth, e.g. undrained shear strength.
+
+    ``frame`` is the group's frame, or its four-letter code when the log is
+    drawn from a dict of groups: ``Track("ISPT", "ISPT_TOP", "ISPT_NVAL", "N")``.
+    """
 
     frame: Any
     depth: str
@@ -255,6 +259,7 @@ def borehole_log(
     from matplotlib.figure import Figure
     from matplotlib.ticker import MaxNLocator
 
+    groups = geol
     loca = for_hole(other(geol, "LOCA") if loca is None else loca, hole)
     samples = for_hole(other(geol, "SAMP") if samples is None else samples, hole)
     proj = other(geol, "PROJ") if proj is None else proj
@@ -383,14 +388,22 @@ def borehole_log(
         uncounted = len(taken) - counted
 
     below = 0
+    absent: list[str] = []  # columns left empty, named in the footer
     for n, (ax, track) in enumerate(zip(track_axes, tracks, strict=True)):
         # Each column has its own heading, so a ninth may reuse the first colour.
         colour = SERIES[n % len(SERIES)]
+        readings = track.frame
+        if isinstance(readings, str):
+            readings = other(groups, readings)
+            if readings is None:
+                absent.append(track.label.split("\n")[0])
+                continue
+        readings = for_hole(readings, hole)
         pts = sorted(
             (d, v)
             for d, v in zip(
-                numbers(column(for_hole(track.frame, hole), track.depth)),
-                numbers(column(for_hole(track.frame, hole), track.value)),
+                numbers(column(readings, track.depth)),
+                numbers(column(readings, track.value)),
                 strict=True,
             )
             if d is not None and v is not None
@@ -398,6 +411,7 @@ def borehole_log(
         below += sum(not 0 <= d <= depth for d, _v in pts)
         pts = [(d, v) for d, v in pts if 0 <= d <= depth]
         if not pts:
+            absent.append(track.label.split("\n")[0])
             continue
         values = [v for _d, v in pts]
         low, high = min(values), max(values)
@@ -425,6 +439,8 @@ def borehole_log(
         notes.append(f"{shortened} description(s) shortened to fit")
     if undescribed:
         notes.append(f"{undescribed} description(s) not printed: stratum too thin")
+    if absent:
+        notes.append(f"no readings to show for {', '.join(absent)}")
     if below:
         notes.append(f"{below} reading(s) outside the hole's depth not shown")
     if unlabelled:

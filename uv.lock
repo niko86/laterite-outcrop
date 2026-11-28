@@ -321,6 +321,11 @@ dependencies = [
     { name = "matplotlib" },
 ]
 
+[package.optional-dependencies]
+laterite = [
+    { name = "laterite" },
+]
+
 [package.dev-dependencies]
 dev = [
     { name = "laterite" },
@@ -330,7 +335,11 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "matplotlib", specifier = ">=3.8" }]
+requires-dist = [
+    { name = "laterite", marker = "extra == 'laterite'", specifier = ">=0.17.1" },
+    { name = "matplotlib", specifier = ">=3.8" },
+]
+provides-extras = ["laterite"]
 
 [package.metadata.requires-dev]
 dev = [

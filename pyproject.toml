@@ -15,6 +15,10 @@ classifiers = [
     "Typing :: Typed",
 ]
 
+[project.optional-dependencies]
+# Only `outcrop.ags` (plots straight from an AGS4 file) imports laterite.
+laterite = ["laterite>=0.17.1"]
+
 [project.urls]
 Repository = "https://github.com/niko86/laterite-outcrop"
 Changelog = "https://github.com/niko86/laterite-outcrop/blob/main/CHANGELOG.md"
