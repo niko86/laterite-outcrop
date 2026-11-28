@@ -45,6 +45,7 @@ ignore = [
     "E501",  # line length is the formatter's job
     "PT018",  # splitting composite assertions is style churn
     "ANN401",  # a frame is deliberately Any: polars, pandas or a dict of lists
+    "RUF001",  # the multiplication sign in "5 × W" is meant
 ]
 
 [tool.ruff.lint.per-file-ignores]

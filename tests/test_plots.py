@@ -77,13 +77,28 @@ def test_borehole_log_fills_its_header_and_counts_what_it_drops():
         geol, loca=loca, proj=proj, samples={"SAMP_TOP": [1.0, 3.0]}, tracks=[track]
     )
     assert len(fig.axes) == 7  # header, five fixed columns, one track
+    samples_text = " ".join(a.get_text() for a in fig.axes[5].texts)
+    assert "1 × sample" in samples_text
     header = " ".join(t.get_text() for t in fig.axes[0].texts)
     assert "Test Site" in header and "BH1" in header and "12.50 m" in header
     assert fig.axes[1].get_ylim() == (10.0, 0.0)  # runs to the final depth
     footer = " ".join(t.get_text() for t in fig.texts)
-    assert "1 stratum row(s)" in footer and "2 samples marked" in footer
+    assert "1 stratum row(s)" in footer and "2 samples" in footer
 
 
 def test_borehole_log_needs_only_geol():
     geol = {"GEOL_TOP": [0], "GEOL_BASE": [3], "GEOL_LEG": ["X"], "GEOL_DESC": [""]}
     assert borehole_log(geol).axes
+
+
+def test_log_text_is_fitted_to_its_cell_by_drawn_width():
+    from matplotlib.figure import Figure
+
+    from outcrop.log import _Fitter
+
+    fit = _Fitter(Figure())
+    assert fit.width("WWWW", 8) > 2 * fit.width("iiii", 8)
+    trimmed = fit.trim("A very long client name indeed", 60, 8)
+    assert trimmed.endswith("…") and fit.width(trimmed, 8) <= 60
+    lines, cut = fit.wrap("one two three four five six seven", 50, 8, 2)
+    assert len(lines) == 2 and cut and all(fit.width(x, 8) <= 50 for x in lines)
